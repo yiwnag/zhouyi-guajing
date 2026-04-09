@@ -12,6 +12,7 @@ export default function Home() {
             <span className="inline-flex w-fit rounded-full border border-[var(--line)] bg-white/85 px-4 py-2 text-[13px] uppercase tracking-[0.22em] text-[var(--ink-strong)] backdrop-blur">
               大衍起卦 · 顾问式结果页
             </span>
+
             <div className="grid gap-4">
               <p className="font-serif-display text-6xl leading-[0.95] tracking-[0.04em] text-[var(--ink-deep)] md:text-8xl">
                 周易卦境
@@ -20,9 +21,11 @@ export default function Home() {
                 用更清楚的方式，问一件此刻真正重要的事。
               </h1>
             </div>
+
             <p className="max-w-xl text-[17px] leading-8 text-[var(--ink-strong)] md:text-[19px]">
               完整模拟大衍起卦，也支持快速模式。先看本卦与变卦，再用更贴近现实的语言，把趋势落到你下一步真正能做的选择里。
             </p>
+
             <div className="flex flex-col gap-3 sm:flex-row">
               <Link
                 href="/qigua"
@@ -52,9 +55,10 @@ export default function Home() {
                 </div>
                 <span className="text-4xl text-[var(--accent)]">☯</span>
               </div>
+
               <div className="grid gap-3 rounded-[1.6rem] border border-white/10 bg-white/6 p-5">
                 <p className="text-[15px] leading-7 text-white/88">
-                  适合提问合作、关系、工作选择、行动时机与节奏判断。结果会先给你白话结论，再展开动爻与变化结构。
+                  适合提问合作、关系、工作选择、行动时机与节奏判断。结果会先给你白话总结，再展开动爻与变化结构。
                 </p>
                 <div className="grid gap-2 text-[15px] text-white/84 md:grid-cols-2">
                   <p>完整模拟：保留每一变的节奏</p>
@@ -63,6 +67,7 @@ export default function Home() {
                   <p>人工深解：直接提交咨询意向</p>
                 </div>
               </div>
+
               <div className="flex flex-col gap-3 border-t border-white/10 pt-4 text-[15px] text-white/86 sm:flex-row sm:items-center sm:justify-between">
                 <span>不是神秘感堆叠，而是更有边界的趋势理解。</span>
                 <Link href="/about" className="text-[var(--sand)]">
@@ -77,9 +82,9 @@ export default function Home() {
       <section className="px-6 py-16 md:px-8">
         <div className="mx-auto grid max-w-7xl gap-8 md:grid-cols-3">
           {[
-            ["先收心", "完整模拟模式保留大衍的步骤感，让提问从散乱变清楚。"],
+            ["先收心", "完整模拟模式保留大衍的步骤感，让提问从散乱慢慢变得清楚。"],
             ["先看结构", "结果页先给白话总结，再展开本卦、变卦与动爻。"],
-            ["再做决定", "需要更贴近现实背景时，可直接提交人工深解咨询。"],
+            ["再做决定", "如果你想结合现实背景继续看，可以直接提交人工深解。"],
           ].map(([title, body]) => (
             <article
               key={title}
@@ -104,7 +109,7 @@ export default function Home() {
               Learn The Method
             </p>
             <h2 className="max-w-xl font-serif-display text-4xl leading-tight text-[var(--ink-deep)]">
-              先弄懂规则边界，解读才不会变成空泛鸡汤
+              先弄懂规则边界，解读才不会变成空泛鸡汤。
             </h2>
             <div className="grid gap-4">
               {GUIDE_ARTICLES.map((article) => (
@@ -125,6 +130,7 @@ export default function Home() {
               ))}
             </div>
           </div>
+
           <div className="grid gap-4 rounded-[2rem] bg-[var(--ink-deep)] p-7 text-white">
             <div className="grid gap-2">
               <p className="text-[13px] uppercase tracking-[0.22em] text-[var(--sand)]">

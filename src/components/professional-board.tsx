@@ -5,109 +5,34 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
+import { ProfessionalBoardStageSummary } from "@/components/professional-board-stage-summary";
+import {
+  BOARD_HEIGHT,
+  BOARD_WIDTH,
+  CAMERA_PUSH_RADIUS,
+  CHANGES_PER_LINE,
+  HAND_LANDMARKER_MODEL,
+  HAND_LANDMARKER_WASM,
+  TOKEN_SIZE,
+  TOTAL_LINES,
+  buildPilePosition,
+  buildScatterTokens,
+  buildSmoothPath,
+  clamp,
+  getLineXAtY,
+  groupToPiles,
+  shouldAppendPoint,
+  type BoardMode,
+  type HandCursor,
+  type Point,
+  type Stage,
+  type Token,
+} from "@/lib/professional-board";
+
 type ProfessionalResponse = {
   id: string;
   error?: string;
 };
-
-type BoardMode = "manual" | "camera";
-type Stage = "intro" | "split" | "reveal" | "line-complete" | "finished";
-
-type Token = {
-  id: number;
-  x: number;
-  y: number;
-};
-
-type Point = {
-  x: number;
-  y: number;
-};
-
-type HandCursor = {
-  x: number;
-  y: number;
-  visible: boolean;
-};
-
-const TOTAL_LINES = 6;
-const CHANGES_PER_LINE = 3;
-const BOARD_WIDTH = 1080;
-const BOARD_HEIGHT = 620;
-const TOKEN_SIZE = 28;
-const MIN_POINT_DISTANCE = 8;
-const TOKEN_SCATTER_GAP = 38;
-const CAMERA_PUSH_RADIUS = 84;
-const HAND_LANDMARKER_MODEL =
-  "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task";
-const HAND_LANDMARKER_WASM =
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm";
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function remainderOf(count: number) {
-  return count % 4 === 0 ? 4 : count % 4;
-}
-
-function createSeededRandom(seed: number) {
-  let value = seed * 9301 + 49297;
-
-  return () => {
-    value = (value * 1664525 + 1013904223) % 4294967296;
-    return value / 4294967296;
-  };
-}
-
-function lineLabel(value: number | null) {
-  if (value === 6) return "老阴";
-  if (value === 7) return "少阳";
-  if (value === 8) return "少阴";
-  if (value === 9) return "老阳";
-  return "待成爻";
-}
-
-function buildScatterTokens(count: number, seed: number) {
-  const random = createSeededRandom(seed);
-  const placed: Array<{ x: number; y: number }> = [];
-
-  return Array.from({ length: count }, (_, index) => {
-    let attempts = 0;
-    let x = 0;
-    let y = 0;
-
-    do {
-      x = 110 + random() * 840;
-      y = 68 + random() * 454;
-      attempts += 1;
-    } while (
-      attempts < 240 &&
-      placed.some(
-        (point) => Math.hypot(point.x - x, point.y - y) < TOKEN_SCATTER_GAP,
-      )
-    );
-
-    placed.push({ x, y });
-
-    return {
-      id: seed * 100 + index,
-      x,
-      y,
-    };
-  });
-}
-
-function buildPilePosition(index: number, side: "left" | "right") {
-  const column = index % 8;
-  const row = Math.floor(index / 8);
-  const baseX = side === "left" ? 156 : 654;
-
-  return {
-    x: baseX + column * 26,
-    y: 112 + row * 18,
-  };
-}
 
 function toBoardPoint(
   event: React.PointerEvent<SVGSVGElement>,
@@ -117,166 +42,6 @@ function toBoardPoint(
     x: ((event.clientX - rect.left) / rect.width) * BOARD_WIDTH,
     y: ((event.clientY - rect.top) / rect.height) * BOARD_HEIGHT,
   };
-}
-
-function shouldAppendPoint(current: Point[], next: Point) {
-  if (current.length === 0) return true;
-  const previous = current[current.length - 1];
-  const distance = Math.hypot(next.x - previous.x, next.y - previous.y);
-  return distance >= MIN_POINT_DISTANCE;
-}
-
-function buildSmoothPath(points: Point[]) {
-  if (points.length === 0) return "";
-  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
-  if (points.length === 2) {
-    return `M ${points[0].x} ${points[0].y} L ${points[1].x} ${points[1].y}`;
-  }
-
-  let path = `M ${points[0].x} ${points[0].y}`;
-
-  for (let index = 1; index < points.length - 1; index += 1) {
-    const current = points[index];
-    const next = points[index + 1];
-    const midX = (current.x + next.x) / 2;
-    const midY = (current.y + next.y) / 2;
-    path += `Q ${current.x} ${current.y} ${midX} ${midY}`;
-  }
-
-  const penultimate = points[points.length - 2];
-  const last = points[points.length - 1];
-  path += `Q ${penultimate.x} ${penultimate.y} ${last.x} ${last.y}`;
-
-  return path;
-}
-
-function getLineXAtY(points: Point[], y: number) {
-  if (points.length === 0) return BOARD_WIDTH / 2;
-
-  for (let index = 0; index < points.length - 1; index += 1) {
-    const first = points[index];
-    const second = points[index + 1];
-    const minY = Math.min(first.y, second.y);
-    const maxY = Math.max(first.y, second.y);
-
-    if (y >= minY && y <= maxY) {
-      if (second.y === first.y) {
-        return (first.x + second.x) / 2;
-      }
-
-      const ratio = (y - first.y) / (second.y - first.y);
-      return first.x + (second.x - first.x) * ratio;
-    }
-  }
-
-  const nearest = points.reduce((closest, point) =>
-    Math.abs(point.y - y) < Math.abs(closest.y - y) ? point : closest,
-  );
-
-  return nearest.x;
-}
-
-function groupToPiles(tokens: Token[]) {
-  let leftCount = 0;
-
-  for (const token of tokens) {
-    if (token.x <= BOARD_WIDTH / 2) {
-      leftCount += 1;
-    }
-  }
-
-  leftCount = clamp(leftCount, 1, tokens.length - 1);
-  const rightCount = tokens.length - leftCount;
-  const leftRemainder = remainderOf(leftCount);
-  const rightRemainder = remainderOf(rightCount - 1);
-  const removed = 1 + leftRemainder + rightRemainder;
-  const nextCount = tokens.length - removed;
-
-  return {
-    leftCount,
-    rightCount,
-    leftRemainder,
-    rightRemainder,
-    removed,
-    nextCount,
-  };
-}
-
-function StageSummary({
-  lineIndex,
-  changeIndex,
-  currentCount,
-  lineValues,
-  mode,
-  cameraStatus,
-}: {
-  lineIndex: number;
-  changeIndex: number;
-  currentCount: number;
-  lineValues: Array<number | null>;
-  mode: BoardMode;
-  cameraStatus: string;
-}) {
-  return (
-    <aside className="grid content-start gap-4 rounded-[2rem] border border-[rgba(255,235,205,0.14)] bg-[linear-gradient(180deg,#33241b,#241811)] p-6 text-white shadow-[0_20px_60px_rgba(18,12,9,0.28)]">
-      <div className="grid gap-2">
-        <p className="text-[13px] uppercase tracking-[0.2em] text-[rgba(244,230,209,0.74)]">
-          当前进度
-        </p>
-        <h2 className="font-serif-display text-4xl text-[rgba(255,246,233,0.98)]">
-          第{lineIndex}爻 · 第{changeIndex}变
-        </h2>
-        <p className="text-base leading-8 text-[rgba(255,241,222,0.88)]">
-          当前手中余策 {currentCount}。{mode === "manual"
-            ? "请在桌面上手绘一条分界线，把棋子分成左右两堆。"
-            : "摄像头模式会识别你的手指位置，你可以直接把棋子往左右两边拨。"}
-        </p>
-      </div>
-
-      {mode === "camera" ? (
-        <div className="rounded-[1.5rem] border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.06)] p-5">
-          <p className="text-[13px] uppercase tracking-[0.16em] text-[rgba(255,236,210,0.68)]">
-            摄像头状态
-          </p>
-          <p className="mt-2 text-[15px] leading-8 text-[rgba(255,241,222,0.9)]">
-            {cameraStatus}
-          </p>
-        </div>
-      ) : null}
-
-      <div className="grid gap-3 rounded-[1.5rem] border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.06)] p-5">
-        <div className="flex items-center justify-between text-[15px] text-[rgba(255,241,222,0.8)]">
-          <span>六爻预览</span>
-          <span>自下而上</span>
-        </div>
-        <div className="grid gap-3">
-          {[...lineValues].reverse().map((value, index) => {
-            const lineNo = TOTAL_LINES - index;
-            const isYang = value === 7 || value === 9;
-
-            return (
-              <div key={`line-preview-${lineNo}`} className="grid gap-1.5">
-                <div className="flex items-center justify-between text-[15px] text-[rgba(255,241,222,0.92)]">
-                  <span>第{lineNo}爻</span>
-                  <span>{lineLabel(value)}</span>
-                </div>
-                {value == null ? (
-                  <div className="h-3 rounded-full bg-[rgba(255,255,255,0.12)]" />
-                ) : isYang ? (
-                  <div className="h-3 rounded-full bg-[rgba(250,240,225,0.98)] shadow-[0_0_12px_rgba(255,225,176,0.16)]" />
-                ) : (
-                  <div className="flex gap-3">
-                    <div className="h-3 flex-1 rounded-full bg-[rgba(250,240,225,0.98)] shadow-[0_0_12px_rgba(255,225,176,0.16)]" />
-                    <div className="h-3 flex-1 rounded-full bg-[rgba(250,240,225,0.98)] shadow-[0_0_12px_rgba(255,225,176,0.16)]" />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </aside>
-  );
 }
 
 export function ProfessionalBoard() {
@@ -300,13 +65,13 @@ export function ProfessionalBoard() {
     Array.from({ length: TOTAL_LINES }, () => null),
   );
   const [statusText, setStatusText] = useState(
-    "先写下问题，再选择你要用哪种方式分策。",
+    "先写下你这次真正想问的问题，再选择手绘分界或摄像头模式开始分策。",
   );
   const [error, setError] = useState("");
   const [strokePoints, setStrokePoints] = useState<Point[]>([]);
   const [isDrawing, setIsDrawing] = useState(false);
   const [cameraStatus, setCameraStatus] = useState(
-    "切换到摄像头模式后，会请求相机权限并开始识别手指位置。",
+    "切换到摄像头模式后，会请求相机权限并开始识别你的手指位置。",
   );
   const [cameraPermission, setCameraPermission] = useState<
     "idle" | "granted" | "denied" | "unsupported" | "missing"
@@ -339,8 +104,8 @@ export function ProfessionalBoard() {
 
     leftCount = clamp(leftCount, 1, currentCount - 1);
     const rightCount = currentCount - leftCount;
-    const leftRemainder = remainderOf(leftCount);
-    const rightRemainder = remainderOf(rightCount - 1);
+    const leftRemainder = leftCount % 4 === 0 ? 4 : leftCount % 4;
+    const rightRemainder = (rightCount - 1) % 4 === 0 ? 4 : (rightCount - 1) % 4;
     const removed = 1 + leftRemainder + rightRemainder;
     const nextCount = currentCount - removed;
 
@@ -380,14 +145,7 @@ export function ProfessionalBoard() {
         y: pilePosition.y,
       };
     });
-  }, [
-    activePreview?.leftCount,
-    boardMode,
-    cameraTokens,
-    currentCount,
-    scatterTokens,
-    stage,
-  ]);
+  }, [activePreview?.leftCount, boardMode, cameraTokens, currentCount, scatterTokens, stage]);
 
   const linePath = buildSmoothPath(strokePoints);
 
@@ -420,7 +178,9 @@ export function ProfessionalBoard() {
     cameraTokensRef.current = freshTokens;
     setStrokePoints([]);
     setStage("intro");
-    setStatusText("先写下问题，再选择你要用哪种方式分策。");
+    setStatusText(
+      "先写下你这次真正想问的问题，再选择手绘分界或摄像头模式开始分策。",
+    );
     setError("");
     setHandCursor(null);
     fingerRef.current = null;
@@ -428,7 +188,7 @@ export function ProfessionalBoard() {
 
   function startSession(mode: BoardMode) {
     if (!question.trim()) {
-      setError("请先写下你这次真正想问的那件事。");
+      setError("请先写下你这次真正想确认的那件事。");
       return;
     }
 
@@ -436,7 +196,7 @@ export function ProfessionalBoard() {
     setError("");
     setStatusText(
       mode === "manual"
-        ? "请在桌面上画出一条分界线，把散落的棋子自然分到左右。"
+        ? "请在桌面上画出一条分界线，把散落的棋子自然分到左右两边。"
         : "请允许摄像头权限，再用手指把棋子拨到左右两边。",
     );
     resetStage(49, 1, 1);
@@ -463,8 +223,8 @@ export function ProfessionalBoard() {
     if (![24, 28, 32, 36, 40, 44].includes(nextCount)) {
       setError(
         boardMode === "camera"
-          ? "当前分堆没有形成有效余策，请继续把棋子拨开一些。"
-          : "这次分策没有形成有效余策，请重画一条更清晰的分界线。",
+          ? "当前分堆还没有形成有效余策，请继续拨动棋子。"
+          : "这次分策还没有形成有效余策，请重画一条更清晰的分界线。",
       );
       return;
     }
@@ -506,7 +266,7 @@ export function ProfessionalBoard() {
       current.map((value, index) => (index === lineIndex - 1 ? finalValue : value)),
     );
     setStage("line-complete");
-    setStatusText(`第${lineIndex}爻已成：${lineLabel(finalValue)}。`);
+    setStatusText(`第${lineIndex}爻已成。可以继续进入下一爻。`);
   }
 
   function moveToNextLine() {
@@ -615,9 +375,8 @@ export function ProfessionalBoard() {
         streamRef.current = stream;
 
         const video = videoRef.current;
-
         if (!video) {
-          setCameraStatus("摄像头节点没有准备好，请刷新页面再试。");
+          setCameraStatus("摄像头节点还没有准备好，请刷新页面后重试。");
           return;
         }
 
@@ -625,7 +384,7 @@ export function ProfessionalBoard() {
         await video.play();
 
         setCameraPermission("granted");
-        setCameraStatus("已连接摄像头。把食指伸到画面里，推动棋子分到左右两边。");
+        setCameraStatus("摄像头已连接。把食指伸进画面，直接推动棋子分到左右两边。");
 
         const tick = () => {
           if (cancelled || !videoRef.current || !handLandmarkerRef.current) {
@@ -757,7 +516,7 @@ export function ProfessionalBoard() {
           自己分策，让六爻在手里一步步成形。
         </h1>
         <p className="max-w-4xl text-base leading-8 text-[var(--ink-strong)]">
-          你可以继续用手绘分界线完成分策，也可以切到“摄像头模式”，让浏览器直接识别你的手指，把棋子往左右两边拨开。
+          你可以继续用手绘分界来完成分策，也可以切换到摄像头模式，让浏览器直接识别你的手指，把棋子拨到左右两边。
         </p>
       </section>
 
@@ -1036,7 +795,7 @@ export function ProfessionalBoard() {
           </div>
         </section>
 
-        <StageSummary
+        <ProfessionalBoardStageSummary
           lineIndex={lineIndex}
           changeIndex={changeIndex}
           currentCount={currentCount}
@@ -1044,7 +803,7 @@ export function ProfessionalBoard() {
           mode={boardMode}
           cameraStatus={
             cameraPermission === "idle"
-              ? "还没有启动摄像头。切换到摄像头模式后，会请求权限。"
+              ? "还没有启用摄像头。切换到摄像头模式后，页面会请求权限。"
               : cameraStatus
           }
         />

@@ -18,7 +18,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-manrope);
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC",
+    "Source Han Sans SC", "Microsoft YaHei", sans-serif;
   --font-serif-display: "Source Han Serif SC", "Noto Serif SC", "Songti SC",
     "STSong", "Iowan Old Style", "Palatino Linotype", serif;
 }
@@ -35,7 +36,7 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC",
-    "Source Han Sans SC", "Microsoft YaHei", var(--font-manrope), sans-serif;
+    "Source Han Sans SC", "Microsoft YaHei", sans-serif;
   font-size: 16.5px;
   line-height: 1.65;
   text-rendering: optimizeLegibility;

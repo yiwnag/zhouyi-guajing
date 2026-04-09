@@ -1,5 +1,6 @@
 import { getClassicHexagramText } from "@/lib/classics";
 import type { DivinationReading } from "@/lib/divination";
+import { inferQuestionIntent } from "@/lib/interpretation";
 
 const MINIMAX_BASE_URL = "https://api.minimaxi.com/v1";
 const THINK_TAG_PATTERN = /<think>[\s\S]*?<\/think>/g;
@@ -38,7 +39,9 @@ function normalizeContent(
 ) {
   const content = (message?.content ?? "").replace(THINK_TAG_PATTERN, "").trim();
 
-  if (content) return content;
+  if (content) {
+    return content;
+  }
 
   return (
     message?.reasoning_details
@@ -82,14 +85,20 @@ async function requestMiniMax(messages: MiniMaxMessage[]) {
 
     if (response.ok) {
       const answer = normalizeContent(payload.choices?.[0]?.message);
-      if (!answer) throw new Error("MiniMax 返回内容为空。");
+
+      if (!answer) {
+        throw new Error("MiniMax 返回内容为空。");
+      }
+
       return answer;
     }
 
     lastError =
-      payload.error?.message || `MiniMax 请求失败（${response.status}）。`;
+      payload.error?.message || `MiniMax 请求失败（状态码 ${response.status}）。`;
 
-    if (!RETRYABLE_STATUS_CODES.has(response.status) || attempt === 2) break;
+    if (!RETRYABLE_STATUS_CODES.has(response.status) || attempt === 2) {
+      break;
+    }
 
     await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
   }
@@ -97,46 +106,32 @@ async function requestMiniMax(messages: MiniMaxMessage[]) {
   throw new Error(lastError);
 }
 
-function inferQuestionIntent(question: string) {
-  if (/(比赛|对局|输赢|胜负|比分|英雄联盟|LOL|电竞|球队|战队|谁赢|打得过)/i.test(question)) {
-    return "sports_prediction";
-  }
-
-  if (/(是否|能不能|可不可以|行不行|要不要|该不该|值不值得|应该选|二选一)/.test(question)) {
-    return "yes_no_decision";
-  }
-
-  if (/(感情|关系|复合|暧昧|恋爱|对象|伴侣|结婚)/.test(question)) {
-    return "relationship";
-  }
-
-  if (/(工作|offer|项目|合作|面试|跳槽|事业|职位)/.test(question)) {
-    return "career";
-  }
-
-  if (/(财运|钱|财务|投资|收入|回报|花销)/.test(question)) {
-    return "money";
-  }
-
-  return "general";
-}
-
 function formatReadingContext(reading: DivinationReading) {
   const classic = getClassicHexagramText(reading.primaryName);
   const movingLineTexts = reading.movingLines
     .map((lineNumber) => {
       const lineText = classic?.lines[lineNumber as 1 | 2 | 3 | 4 | 5 | 6];
-      return lineText ? `第${lineNumber}爻爻辞：${lineText}` : "";
+      return lineText ? `第 ${lineNumber} 爻爻辞：${lineText}` : "";
     })
     .filter(Boolean);
 
   return [
     `问题类型：${inferQuestionIntent(reading.question)}`,
     `原始问题：${reading.question}`,
-    `起卦模式：${reading.mode === "ritual" ? "完整模拟大衍流程" : reading.mode === "professional" ? "专业板手动分策" : "快速模式"}`,
+    `起卦模式：${
+      reading.mode === "ritual"
+        ? "完整模拟大衍流程"
+        : reading.mode === "professional"
+          ? "专业板手动分策"
+          : "快速模式"
+    }`,
     `本卦：${reading.primaryName}`,
     `变卦：${reading.changedName}`,
-    `动爻：${reading.movingLines.length > 0 ? `第${reading.movingLines.join("、")}爻` : "无动爻"}`,
+    `动爻：${
+      reading.movingLines.length > 0
+        ? `第 ${reading.movingLines.join("、")} 爻`
+        : "无动爻"
+    }`,
     `白话总结：${reading.summary}`,
     `规则层结构概览：${reading.baseInterpretation.overview}`,
     `规则层白话理解：${reading.baseInterpretation.plainLanguage}`,
@@ -172,18 +167,18 @@ export async function generatePrimaryInterpretationWithMiniMax(
       role: "system",
       content: [
         "你是一位克制、清楚、温和的周易解读顾问。",
-        "你要根据用户的问题、本卦、变卦、动爻、规则层提示，以及给出的卦辞和爻辞原文，输出一份贴合这次问题的主解读。",
+        "你的任务是根据用户问题、本卦、变卦、动爻、规则层提示，以及给定的卦辞和爻辞原文，输出一份贴合这次提问的主解读。",
         "最重要的要求：不要先讲泛化结构，必须先正面回答用户到底在问什么。",
         `当前问题类型是：${questionIntent}。`,
         "如果是比赛胜负、谁更占优、哪边更有机会这类问题：",
-        "1. headline 必须直接说“更偏向哪一边 / 更像五五开偏谁 / 更像有优势但不稳”这类判断。",
-        "2. overview 第一两句必须正面回应胜负倾向，不要绕开问题。",
-        "3. 不能假装掌握真实比赛数据，也不能写成绝对结果预言；要表达为“卦象更偏向的走势判断”。",
-        "如果是是否型问题，overview 第一两句必须先回答“更适合推进 / 更适合观望 / 能做但要换方式”。",
-        "如果是关系、工作、财务问题，overview 第一段必须先对应这个场景，而不是先说空泛结构。",
+        "1. headline 必须直接说更偏向哪一边，或更像五五开偏谁。",
+        "2. overview 前两句必须先回应胜负倾向，不能绕开问题。",
+        "3. 不要假装掌握真实比赛数据，也不要写成绝对结果预言，要明确这是卦象给出的趋势判断。",
+        "如果是是否型问题，overview 前两句必须先回答更适合推进、观望，还是能做但要换方式。",
+        "如果是关系、工作、财务问题，overview 第一段必须先对应场景，而不是先讲空泛结构。",
         "输出必须是 JSON，不要带 markdown 代码块外的解释。",
         "JSON 结构：",
-        '{ "headline": "一句判断", "overview": "120到220字的整体解读", "guidance": ["建议1","建议2","建议3"], "lineFocus": ["1到3条结合动爻或当前稳定性的说明"] }',
+        '{ "headline": "一句判断", "overview": "120到220字的整体解读", "guidance": ["建议1","建议2","建议3"], "lineFocus": ["1到2条结合动爻或当前稳定性的说明"] }',
         "headline 要短、直接、有判断；guidance 必须可执行；不要把内容写成医疗、法律、投资建议替代品。",
       ].join("\n"),
     },
@@ -219,7 +214,9 @@ export async function generateFollowupWithMiniMax(
     },
     {
       role: "user",
-      content: `这是本次起卦上下文：\n${formatReadingContext(reading)}\n\n用户这次的追问是：${userQuestion}`,
+      content: `这是本次起卦上下文：\n${formatReadingContext(
+        reading,
+      )}\n\n用户这次的追问是：${userQuestion}`,
     },
   ];
 

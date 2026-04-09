@@ -39,20 +39,22 @@ export function FollowupChat({ followupContextId }: FollowupChatProps) {
           AI 追问
         </p>
         <h2 className="font-serif-display text-2xl text-[var(--ink-deep)]">
-          围绕这一卦继续追问
+          围绕这一次卦象继续追问
         </h2>
         <p className="max-w-2xl text-sm leading-7 text-[var(--ink-strong)]">
           这里的回答会绑定当前卦象和你的原始问题，只做补充说明，不替代人工深解。
         </p>
       </div>
+
       <form onSubmit={handleSubmit} className="grid gap-3">
         <textarea
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
           rows={4}
-          placeholder="例如：如果我这个月主动推进，节奏应该怎么拿捏？"
+          placeholder="例如：如果我这个月主动推进，这件事的节奏该怎么拿捏？"
           className="rounded-[1.5rem] border border-[var(--line)] bg-[var(--paper)] px-4 py-3 text-sm text-[var(--ink-deep)] outline-none placeholder:text-[var(--ink-faint)]"
         />
+
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <p className="text-xs text-[var(--ink-faint)]">
             当前输入 {deferredQuestion.trim().length} 字
@@ -66,6 +68,7 @@ export function FollowupChat({ followupContextId }: FollowupChatProps) {
           </button>
         </div>
       </form>
+
       {answer ? (
         <div className="rounded-[1.5rem] bg-[var(--paper-alt)] p-5 text-sm leading-7 text-[var(--ink-strong)]">
           {answer}

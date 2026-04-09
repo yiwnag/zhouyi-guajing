@@ -24,6 +24,15 @@ export type HexagramRecord = {
   theme: string;
 };
 
+export type GuideArticle = {
+  slug: string;
+  title: string;
+  summary: string;
+  audience: string;
+  tags: string[];
+  body: string[];
+};
+
 export const TRIGRAMS: Record<TrigramCode, Trigram> = {
   "111": {
     code: "111",
@@ -31,8 +40,8 @@ export const TRIGRAMS: Record<TrigramCode, Trigram> = {
     symbol: "☰",
     image: "天",
     keywords: ["开创", "决断", "担当"],
-    tone: "主动、昂扬、需要定方向",
-    advice: "适合先立志，再定步骤，避免只凭一时冲劲。",
+    tone: "主动、刚健、适合先定方向再发力。",
+    advice: "先把目标和原则立稳，再谈速度与扩张。",
   },
   "110": {
     code: "110",
@@ -40,17 +49,17 @@ export const TRIGRAMS: Record<TrigramCode, Trigram> = {
     symbol: "☱",
     image: "泽",
     keywords: ["沟通", "悦纳", "协商"],
-    tone: "轻灵、外放、重在人际互动",
-    advice: "重视表达方式，坦诚比强推更有效。",
+    tone: "偏向表达、交换与外部互动。",
+    advice: "比起强推，坦诚沟通与反馈循环更有效。",
   },
   "101": {
     code: "101",
     name: "离",
     symbol: "☲",
     image: "火",
-    keywords: ["洞察", "显现", "依附"],
-    tone: "明亮、敏锐、适合看清重点",
-    advice: "先辨真伪与轻重，再作决定，能少走弯路。",
+    keywords: ["洞察", "显现", "辨别"],
+    tone: "重在看清重点、识别真假、照亮核心问题。",
+    advice: "先分清轻重缓急，再做决定，能少走弯路。",
   },
   "100": {
     code: "100",
@@ -58,8 +67,8 @@ export const TRIGRAMS: Record<TrigramCode, Trigram> = {
     symbol: "☳",
     image: "雷",
     keywords: ["启动", "突破", "行动"],
-    tone: "有推动力，也容易带来局势变化",
-    advice: "重要的不是急，而是让行动有次序。",
+    tone: "有推动力，也容易带来扰动与变化。",
+    advice: "行动要有次序，不宜凭一时冲劲把节奏打乱。",
   },
   "011": {
     code: "011",
@@ -67,26 +76,26 @@ export const TRIGRAMS: Record<TrigramCode, Trigram> = {
     symbol: "☴",
     image: "风",
     keywords: ["渗透", "布局", "顺势"],
-    tone: "柔和而持久，强调影响与铺垫",
-    advice: "先布势，再推进，小步快跑更稳。",
+    tone: "适合慢慢铺开，通过影响和结构调整推进。",
+    advice: "先铺垫、先布势，再发力，往往比硬冲更稳。",
   },
   "010": {
     code: "010",
     name: "坎",
     symbol: "☵",
     image: "水",
-    keywords: ["风险", "深度", "考验"],
-    tone: "局面复杂，需要耐心和防线",
-    advice: "先做风险识别，再谈扩张，保守不是退缩。",
+    keywords: ["风险", "试探", "深度"],
+    tone: "局面往往有不确定性，重在识别风险与底线。",
+    advice: "先看风险和边界，再谈推进与收益。",
   },
   "001": {
     code: "001",
     name: "艮",
     symbol: "☶",
     image: "山",
-    keywords: ["停顿", "边界", "沉淀"],
-    tone: "偏静，提醒收束与审视",
-    advice: "能停下来整理边界，反而更容易看到出路。",
+    keywords: ["止住", "边界", "沉稳"],
+    tone: "提醒收束、停顿、审视，不宜一味加码。",
+    advice: "能停下来整理边界，往往比急着动作更重要。",
   },
   "000": {
     code: "000",
@@ -94,12 +103,12 @@ export const TRIGRAMS: Record<TrigramCode, Trigram> = {
     symbol: "☷",
     image: "地",
     keywords: ["承载", "配合", "积累"],
-    tone: "厚实、包容、适合先打基础",
-    advice: "把资源、人心和节奏稳住，比急着求成更重要。",
+    tone: "重在打基础、承接变化与稳定资源。",
+    advice: "先把资源、人心和节奏稳住，再谈结果。",
   },
 };
 
-const hexagramNameMatrix: Record<string, string> = {
+const HEXAGRAM_NAME_MATRIX: Record<string, string> = {
   "111111": "乾",
   "111110": "夬",
   "111101": "大有",
@@ -148,7 +157,7 @@ const hexagramNameMatrix: Record<string, string> = {
   "010010": "坎",
   "010001": "蒙",
   "010000": "师",
-  "001111": "遁",
+  "001111": "遯",
   "001110": "咸",
   "001101": "旅",
   "001100": "小过",
@@ -167,7 +176,7 @@ const hexagramNameMatrix: Record<string, string> = {
 };
 
 export const HEXAGRAMS: Record<string, HexagramRecord> = Object.entries(
-  hexagramNameMatrix,
+  HEXAGRAM_NAME_MATRIX,
 ).reduce(
   (accumulator, [code, name]) => {
     const upper = TRIGRAMS[code.slice(0, 3) as TrigramCode];
@@ -176,7 +185,7 @@ export const HEXAGRAMS: Record<string, HexagramRecord> = Object.entries(
     accumulator[code] = {
       code,
       name,
-      theme: `${upper.image}在${lower.image}之上，议题同时带着${upper.keywords[0]}与${lower.keywords[1]}的特征，关键在于把${upper.keywords[1]}与${lower.keywords[2]}协调起来。`,
+      theme: `${upper.image}上${lower.image}下，事情同时带着“${upper.keywords[0]}”与“${lower.keywords[1]}”的特征。关键不是只看单点强弱，而是把${upper.keywords[1]}与${lower.keywords[2]}协调起来。`,
     };
 
     return accumulator;
@@ -196,55 +205,56 @@ export function getHexagramMeta(code: string) {
 }
 
 export const LINE_POSITION_GUIDANCE = [
-  "事情刚刚起步，先看动机和准备是否到位。",
-  "进入协作阶段，关键在配合与执行质量。",
-  "局面开始复杂，容易因为心急而用力过猛。",
-  "站到转折点，是否进退得宜会直接影响后势。",
-  "核心资源与关键关系浮现，重在分寸和信任。",
-  "结果将近，越到后段越需要克制与清醒。",
+  "初爻看起心动念与准备是否到位，事情还在起步。",
+  "二爻看配合与执行，重点在协作质量和细节落地。",
+  "三爻多见拉扯与过度用力，越急越容易失衡。",
+  "四爻常是转折口，进退取舍会直接影响后势。",
+  "五爻对应核心资源、关键关系与主导位置。",
+  "上爻临近结果，越到后段越需要克制与清醒。",
 ];
 
 export const QUICK_FAQ = [
   {
-    question: "大衍起卦适合问什么？",
+    question: "大衍起卦更适合问什么？",
     answer:
-      "适合问方向、关系、决策、合作、变动时机等需要辨趋势的问题，不适合当作绝对答案机器。",
+      "更适合问方向、合作、关系、工作选择、时机与节奏判断。它帮助你理解趋势，不适合作为替你承担责任的绝对答案机器。",
   },
   {
-    question: "结果为什么会有本卦和变卦？",
+    question: "为什么结果里会同时出现本卦和变卦？",
     answer:
-      "本卦代表此刻局势，变卦代表变化后的趋势。动爻越多，说明局面越处在调整之中。",
+      "本卦看当下结构，变卦看变化后的趋向。动爻越多，说明事情越处在调整和过渡之中。",
   },
   {
     question: "快速模式会不会不准？",
     answer:
-      "快速模式是把完整规则压缩成更顺滑的交互，核心计算仍然保持一致，差别主要在呈现过程。",
+      "快速模式只是把完整规则压缩成更轻的交互，核心计算仍保持一致，差别主要在展示过程与仪式感。",
   },
 ];
 
-export const GUIDE_ARTICLES = [
+export const GUIDE_ARTICLES: GuideArticle[] = [
   {
     slug: "dayan-intro",
     title: "什么是大衍起卦",
-    summary: "用更接近现代人的语言理解传统起卦流程、仪式感与判断边界。",
-    audience: "第一次接触周易的人",
+    summary:
+      "用更接近现代人的语言理解传统起卦流程、仪式感，以及它真正能帮你解决什么问题。",
+    audience: "第一次接触周易的访客",
     tags: ["起卦说明", "入门"],
     body: [
-      "大衍起卦强调的是“通过有秩序的操作，让问题慢下来”，它不是单纯的随机抽签，而是一种让人进入专注状态的方法。",
-      "对初学者来说，最重要的不是记住所有术语，而是知道自己正在问什么、为什么问，以及得到结果后如何落回现实行动。",
-      "在网站里，完整模拟模式会保留这种节奏感；快速模式则把同样的计算压缩成更轻的体验。",
+      "大衍起卦的价值不在神秘，而在通过有节奏的操作，把原本混乱的提问慢慢收拢成可观察、可判断的问题。",
+      "对初学者来说，最重要的不是背熟全部术语，而是知道自己到底在问什么、为什么问，以及拿到结果后要如何回到现实行动。",
+      "完整模拟模式会保留这种节奏感，快速模式则把相同的计算压缩成更顺滑的体验。",
     ],
   },
   {
     slug: "how-to-ask",
-    title: "怎样提问，结果更有参考价值",
-    summary: "把模糊焦虑变成清晰问题，是解读能否落地的第一步。",
+    title: "怎么提问，结果会更有参考价值",
+    summary: "把模糊焦虑变成清晰问题，是解读真正落地的第一步。",
     audience: "准备起卦的访客",
-    tags: ["提问方法", "结果理解"],
+    tags: ["提问方式", "结果理解"],
     body: [
-      "尽量围绕一个核心议题提问，例如“这次合作是否适合继续推进”，比“我接下来的人生怎么办”更容易得到可执行的启发。",
-      "提问最好包含对象、时间范围和想确认的方向，但不要把答案预设得太死。",
-      "当你得到结果后，先看趋势和提醒，再看自己下一步最小可做的行动。",
+      "尽量围绕一个核心议题来问，例如“这次合作适不适合继续推进”，比“我接下来的人生怎么办”更容易得到可执行的提示。",
+      "问题里最好包含对象、时间范围和你真正想确认的焦点，但不要把答案预设得太死。",
+      "看结果时先看趋势和提醒，再看自己下一步最小能做的行动，而不是只盯着吉凶两个字。",
     ],
   },
   {
@@ -252,10 +262,10 @@ export const GUIDE_ARTICLES = [
     title: "如何理解卦象的边界",
     summary: "卦象提供的是观察角度，不替代专业判断与现实责任。",
     audience: "希望更稳妥使用结果的人",
-    tags: ["免责声明", "理解方式"],
+    tags: ["免责声明", "使用边界"],
     body: [
-      "卦象更像一面镜子，帮助你重新理解关系、节奏与风险，而不是替你承担决定。",
-      "医疗、法律、投资等事项仍应以专业意见为准，周易解读适合作为辅助反思工具。",
+      "卦象更像一面镜子，帮助你重新理解关系、节奏、边界与风险，而不是替你承担决定。",
+      "医疗、法律、投资等事项仍然应以专业意见为准，周易解读更适合作为辅助反思工具。",
       "真正有价值的解读，最后一定会回到现实选择、沟通方式和行动次序。",
     ],
   },

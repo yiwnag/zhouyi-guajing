@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     const count = await getLeadCount();
 
     return Response.json({
-      message: `已收到你的信息，这是第 ${count} 条咨询意向，我们会尽快联系你。`,
+      message: `已收到你的信息。这是第 ${count} 条咨询意向，我们会尽快联系你。`,
     });
   } catch {
     return Response.json(

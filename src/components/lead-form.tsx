@@ -47,7 +47,9 @@ export function LeadForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className={`grid gap-3 ${compact ? "" : "rounded-[2rem] border border-white/15 bg-white/6 p-6 backdrop-blur"}`}
+      className={`grid gap-3 ${
+        compact ? "" : "rounded-[2rem] border border-white/15 bg-white/6 p-6 backdrop-blur"
+      }`}
     >
       <input
         name="name"
@@ -74,7 +76,7 @@ export function LeadForm({
           className="mt-1 size-4 rounded border-white/20"
           required
         />
-        我已知晓本站内容用于趋势参考与自我反思，不替代医疗、法律、投资等专业意见。
+        我已知晓本站内容仅用于趋势参考与自我反思，不替代医疗、法律、投资等专业意见。
       </label>
       <button
         type="submit"
