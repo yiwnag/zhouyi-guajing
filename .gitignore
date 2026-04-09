@@ -25,6 +25,8 @@
 # misc
 .DS_Store
 *.pem
+.codex
+.local-bin/
 
 # debug
 npm-debug.log*
