@@ -3,6 +3,7 @@ import {
   createProfessionalDivination,
 } from "@/lib/divination";
 import { getClassicHexagramText } from "@/lib/classics";
+import { generatePrimaryInterpretationWithMiniMax } from "@/lib/minimax";
 import { saveReading } from "@/lib/store";
 
 export async function POST(request: Request) {
@@ -35,13 +36,31 @@ export async function POST(request: Request) {
 
     const classicText = getClassicHexagramText(reading.primaryName);
 
-    reading.aiInterpretation = {
-      headline: reading.summary,
-      overview: reading.baseInterpretation.overview,
-      guidance: reading.baseInterpretation.advice,
-      lineFocus: reading.baseInterpretation.lineNotes,
-      classicQuote: classicText?.judgment ?? "",
-    };
+    if (mode === "ritual") {
+      reading.aiStatus = "pending";
+    } else {
+      try {
+        reading.aiInterpretation = await generatePrimaryInterpretationWithMiniMax(
+          reading,
+        );
+        reading.aiInterpretation.classicQuote ||= classicText?.judgment ?? "";
+        reading.aiStatus = "ready";
+      } catch {
+        reading.aiInterpretation = {
+          overallJudgment: `【整体判断】${reading.summary}`,
+          hexagramAnalysis: `【卦象分析】${reading.baseInterpretation.overview}`,
+          lineAnalysis: reading.baseInterpretation.lineNotes.map(
+            (item) => `【动爻解析】${item}`,
+          ),
+          trendJudgment: `【趋势判断】${reading.baseInterpretation.plainLanguage}`,
+          suggestions: reading.baseInterpretation.advice.map(
+            (item) => `【建议】${item}`,
+          ),
+          classicQuote: classicText?.judgment ?? "",
+        };
+        reading.aiStatus = "failed";
+      }
+    }
 
     await saveReading(reading);
 
@@ -54,6 +73,7 @@ export async function POST(request: Request) {
       moving_lines: reading.movingLines,
       line_values: reading.lineValues,
       summary: reading.summary,
+      ai_status: reading.aiStatus ?? null,
       base_interpretation: reading.baseInterpretation,
       ai_interpretation: reading.aiInterpretation,
       ritual_steps: reading.ritualSteps,

@@ -240,6 +240,21 @@ export async function saveReading(reading: DivinationReading) {
   );
 }
 
+export async function updateReading(
+  id: string,
+  updater: (reading: DivinationReading) => DivinationReading,
+) {
+  const current = await getReading(id);
+
+  if (!current) {
+    return null;
+  }
+
+  const next = updater(current);
+  await saveReading(next);
+  return next;
+}
+
 export async function getReading(id: string) {
   const db = await initializeDatabase();
   const row = db

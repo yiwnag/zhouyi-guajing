@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AiReadingPanel } from "@/components/ai-reading-panel";
 import { FollowupChat } from "@/components/followup-chat";
 import { HexagramVisual } from "@/components/hexagram-visual";
 import { LeadForm } from "@/components/lead-form";
@@ -50,6 +51,39 @@ function buildStructurePanels(reading: DivinationReading) {
   return [motionPanel, transformationPanel, trigramPanel];
 }
 
+function buildEvidencePanels(reading: DivinationReading) {
+  const primaryMeta = getHexagramMeta(reading.primaryCode);
+  const changedMeta = getHexagramMeta(reading.changedCode);
+  const movingSummary =
+    reading.movingLines.length > 0
+      ? `本次重点落在第 ${reading.movingLines.join("、")} 爻，这些位置代表局势真正发生变化的节点。`
+      : "这次没有动爻，所以判断重点不在某一爻突然翻转，而在整卦六爻呈现出的整体稳定结构。";
+
+  return [
+    {
+      title: "本卦卦义",
+      body: `${reading.primaryName}这一卦的主题是“${primaryMeta.hexagram.theme}”。它说明眼前局势本来的结构与出发点。`,
+    },
+    {
+      title: "上下卦含义",
+      body: `上卦 ${primaryMeta.upper.name} 为${primaryMeta.upper.image}，偏向${primaryMeta.upper.keywords.join("、")}；下卦 ${primaryMeta.lower.name} 为${primaryMeta.lower.image}，偏向${primaryMeta.lower.keywords.join("、")}。组合起来，就是这次解读里最核心的卦象语境。`,
+    },
+    {
+      title: "变卦方向",
+      body: `${reading.changedName}这一变卦的主题是“${changedMeta.hexagram.theme}”。它不是重复本卦，而是在提示事情接下来可能会往哪种状态过渡。`,
+    },
+    {
+      title: "爻位重点",
+      body: movingSummary,
+    },
+  ];
+}
+
+function extractFocusLineNumber(text: string) {
+  const match = text.match(/第\s*([1-6])\s*爻/);
+  return match ? Number(match[1]) : null;
+}
+
 export default async function ReadingPage({
   params,
 }: {
@@ -71,13 +105,8 @@ export default async function ReadingPage({
     text: primaryClassic?.lines[lineNumber as 1 | 2 | 3 | 4 | 5 | 6] ?? "",
   }));
 
-  const displayInterpretation = reading.aiInterpretation ?? {
-    headline: reading.summary,
-    overview: reading.baseInterpretation.overview,
-    guidance: reading.baseInterpretation.advice,
-    lineFocus: reading.baseInterpretation.lineNotes,
-    classicQuote: primaryClassic?.judgment ?? "",
-  };
+  const readyInterpretation =
+    reading.aiStatus === "ready" ? reading.aiInterpretation ?? null : null;
 
   const groupedSteps = reading.ritualSteps.reduce(
     (accumulator, step) => {
@@ -90,14 +119,36 @@ export default async function ReadingPage({
   );
 
   const structurePanels = buildStructurePanels(reading);
-  const guidanceCards = uniqueCopy(displayInterpretation.guidance).slice(0, 2);
+  const evidencePanels = buildEvidencePanels(reading);
   const lineFocusCards =
-    reading.movingLines.length > 0
-      ? uniqueCopy(displayInterpretation.lineFocus).slice(
-          0,
-          Math.min(reading.movingLines.length, 2),
-        )
+    readyInterpretation && readyInterpretation.lineAnalysis.length > 0
+      ? reading.movingLines.length > 0
+        ? uniqueCopy(readyInterpretation.lineAnalysis).slice(
+            0,
+            Math.min(reading.movingLines.length, 2),
+          )
+        : uniqueCopy(readyInterpretation.lineAnalysis).slice(0, 1)
       : [];
+  const lineFocusEvidence = lineFocusCards.map((item, index) => {
+    const explicitLineNumber = extractFocusLineNumber(item);
+    const fallbackLineNumber =
+      reading.movingLines.length > 0 ? reading.movingLines[index] ?? null : null;
+    const lineNumber = explicitLineNumber ?? fallbackLineNumber;
+    const original =
+      lineNumber != null
+        ? primaryClassic?.lines[lineNumber as 1 | 2 | 3 | 4 | 5 | 6] ?? ""
+        : "";
+
+    return {
+      item,
+      lineNumber,
+      original,
+      label:
+        lineNumber != null
+          ? `对应第${lineNumber}爻`
+          : "对应整体爻势",
+    };
+  });
 
   return (
     <div className="mx-auto grid max-w-7xl gap-8 px-6 py-14 md:px-8 md:py-20">
@@ -122,7 +173,7 @@ export default async function ReadingPage({
           </Link>
         </div>
 
-        <div className="grid gap-6 rounded-[1.8rem] border border-white/10 bg-white/6 p-6 lg:grid-cols-[0.44fr_0.56fr]">
+        <div className="grid gap-6 rounded-[1.8rem] border border-white/10 bg-white/6 p-6">
           <div className="flex items-center justify-center rounded-[1.5rem] bg-black/14 p-6">
             <HexagramVisual
               lineValues={reading.lineValues}
@@ -132,31 +183,23 @@ export default async function ReadingPage({
               lowerSymbol={primaryMeta.lower.symbol}
             />
           </div>
-
-          <div className="grid gap-4">
-            <div className="grid gap-2">
-              <p className="text-xs uppercase tracking-[0.24em] text-[var(--sand)]">
-                AI 主解读
-              </p>
-              <p className="font-serif-display text-3xl">
-                {displayInterpretation.headline}
-              </p>
-            </div>
-            <p className="text-sm leading-8 text-white/86">
-              {displayInterpretation.overview}
-            </p>
-            <div className="grid gap-3">
-              {guidanceCards.map((item) => (
-                <div
-                  key={item}
-                  className="rounded-[1.2rem] border border-white/10 bg-white/5 px-4 py-3 text-sm leading-7 text-white/84"
-                >
-                  {item}
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
+      </section>
+
+      <section className="grid gap-5 rounded-[2rem] bg-[linear-gradient(180deg,#2c2018,#1b130e)] p-6 text-white shadow-[0_24px_80px_rgba(29,20,15,0.18)]">
+        <div className="grid gap-2">
+          <p className="text-xs uppercase tracking-[0.24em] text-[var(--sand)]">
+            AI 主解读
+          </p>
+          <h2 className="font-serif-display text-3xl">
+            围绕你的问题，结合卦象、动爻与原文来解这一卦
+          </h2>
+        </div>
+        <AiReadingPanel
+          readingId={reading.id}
+          initialInterpretation={readyInterpretation}
+          initialStatus={readyInterpretation ? "ready" : "pending"}
+        />
       </section>
 
       {primaryClassic ? (
@@ -277,14 +320,53 @@ export default async function ReadingPage({
             ))}
           </div>
 
-          {lineFocusCards.length > 0 ? (
-            <div className="grid gap-3">
-              {lineFocusCards.map((item) => (
+          <div className="grid gap-3 rounded-[1.4rem] border border-[var(--line)] bg-[var(--paper-alt)] p-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs uppercase tracking-[0.24em] text-[var(--ink-faint)]">
+                解读依据
+              </p>
+              <p className="text-xs text-[var(--ink-faint)]">
+                固定展示卦象结构，不冒充 AI 生成
+              </p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {evidencePanels.map((panel) => (
                 <div
-                  key={item}
-                  className="rounded-[1.2rem] border border-[var(--line)] px-4 py-3 text-sm leading-7 text-[var(--ink-strong)]"
+                  key={panel.title}
+                  className="rounded-[1.15rem] border border-[var(--line)] bg-white px-4 py-3"
                 >
-                  {item}
+                  <p className="text-sm font-medium text-[var(--ink-deep)]">
+                    {panel.title}
+                  </p>
+                  <p className="mt-2 text-sm leading-7 text-[var(--ink-strong)]">
+                    {panel.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {lineFocusEvidence.length > 0 ? (
+            <div className="grid gap-3">
+              {lineFocusEvidence.map((focus) => (
+                <div
+                  key={`${focus.label}-${focus.item}`}
+                  className="grid gap-2 rounded-[1.2rem] border border-[var(--line)] px-4 py-3 text-sm leading-7 text-[var(--ink-strong)]"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="font-medium text-[var(--ink-deep)]">
+                      {focus.label}
+                    </p>
+                    {focus.original ? (
+                      <p className="text-xs text-[var(--ink-faint)]">参考原文已关联</p>
+                    ) : null}
+                  </div>
+                  <p>{focus.item}</p>
+                  {focus.original ? (
+                    <blockquote className="rounded-[1rem] bg-[var(--paper-alt)] px-4 py-3 font-serif-display text-lg leading-8 text-[var(--ink-strong)]">
+                      {focus.original}
+                    </blockquote>
+                  ) : null}
                 </div>
               ))}
             </div>

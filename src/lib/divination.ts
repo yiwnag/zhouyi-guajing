@@ -31,6 +31,7 @@ export type DivinationReading = {
   primaryName: string;
   changedName: string;
   summary: string;
+  aiStatus?: "pending" | "ready" | "failed";
   baseInterpretation: {
     overview: string;
     plainLanguage: string;
@@ -38,10 +39,11 @@ export type DivinationReading = {
     lineNotes: string[];
   };
   aiInterpretation?: {
-    headline: string;
-    overview: string;
-    guidance: string[];
-    lineFocus: string[];
+    overallJudgment: string;
+    hexagramAnalysis: string;
+    lineAnalysis: string[];
+    trendJudgment: string;
+    suggestions: string[];
     classicQuote?: string;
   };
   ritualSteps: RitualStep[];
@@ -68,6 +70,15 @@ const RITUAL_REMAINDER_SEQUENCES: Record<number, number[][]> = {
   9: [[4, 4, 4]],
 };
 
+const REMAINDER_PARTITIONS: Record<number, Array<[number, number]>> = {
+  4: [
+    [1, 3],
+    [2, 2],
+    [3, 1],
+  ],
+  8: [[4, 4]],
+};
+
 function randomInt(min: number, max: number) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
@@ -83,6 +94,36 @@ function chooseLineValue(): number {
 
 function normalizeRemainder(value: number) {
   return value % 4 === 0 ? 4 : value % 4;
+}
+
+function chooseBalancedSplit(stalksBefore: number, remainder: number) {
+  const totalWithoutHung = stalksBefore - 1;
+  const partitions = REMAINDER_PARTITIONS[remainder] ?? [[2, 2]];
+  const minHand = Math.max(6, Math.floor(stalksBefore * 0.24));
+  const maxHand = Math.min(totalWithoutHung - minHand, Math.ceil(stalksBefore * 0.76));
+  const candidates: Array<{ left: number; right: number }> = [];
+
+  for (const [leftTarget, rightTarget] of partitions) {
+    for (let handLeft = minHand; handLeft <= maxHand; handLeft += 1) {
+      const handRight = totalWithoutHung - handLeft;
+
+      if (handRight < minHand) continue;
+      if (normalizeRemainder(handLeft) !== leftTarget) continue;
+      if (normalizeRemainder(handRight) !== rightTarget) continue;
+
+      candidates.push({ left: handLeft, right: handRight });
+    }
+  }
+
+  if (candidates.length === 0) {
+    const left = Math.max(minHand, Math.floor(totalWithoutHung * 0.5));
+    return {
+      left,
+      right: Math.max(1, totalWithoutHung - left),
+    };
+  }
+
+  return candidates[randomInt(0, candidates.length - 1)];
 }
 
 function getLineBinary(value: number) {
@@ -169,19 +210,17 @@ function buildRitualSteps(lineIndex: number, finalValue: number): RitualStep[] {
   const selectedSequence = sequences[randomInt(0, sequences.length - 1)];
 
   return selectedSequence.map((remainder, changeIndex) => {
+    const stalksBefore = stalksAfter;
     const totalRemoved = changeIndex === 0 ? remainder + 1 : remainder;
-    const minLeft = Math.max(6, Math.floor(stalksAfter * 0.28));
-    const maxLeft = Math.min(stalksAfter - 8, Math.ceil(stalksAfter * 0.62));
-    const handLeft = randomInt(minLeft, maxLeft);
-    const handRight = Math.max(1, stalksAfter - handLeft - 1);
+    const split = chooseBalancedSplit(stalksBefore, remainder);
 
     stalksAfter -= totalRemoved;
 
     return {
       lineIndex,
       changeIndex: changeIndex + 1,
-      handLeft,
-      handRight,
+      handLeft: split.left,
+      handRight: split.right,
       remainder,
       stalksAfter,
       note: LINE_CHANGE_NOTES[changeIndex],

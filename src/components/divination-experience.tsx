@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useMemo, useState, useTransition } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import type { RitualStep } from "@/lib/divination";
 
@@ -12,6 +12,7 @@ type DivinationResponse = {
   id: string;
   question: string;
   mode: "ritual" | "quick" | "professional";
+  ai_status?: "pending" | "ready" | "failed" | null;
   hexagram_primary: string;
   hexagram_changed: string;
   moving_lines: number[];
@@ -107,17 +108,44 @@ function lineBeforeCount(step: RitualStep) {
   return step.handLeft + step.handRight + 1;
 }
 
+function normalizeStepForPlayback(step: RitualStep) {
+  const remainder =
+    Number.isFinite(step.remainder) && step.remainder > 0 ? step.remainder : 4;
+  const stalksAfter =
+    Number.isFinite(step.stalksAfter) && step.stalksAfter > 0 ? step.stalksAfter : 40;
+  const totalRemoved = step.changeIndex === 1 ? remainder + 1 : remainder;
+  const stalksBefore = stalksAfter + totalRemoved;
+  const fallbackLeft = Math.max(6, Math.floor((stalksBefore - 1) * 0.54));
+  const fallbackRight = Math.max(1, stalksBefore - fallbackLeft - 1);
+  const handLeft =
+    Number.isFinite(step.handLeft) && step.handLeft > 0 ? step.handLeft : fallbackLeft;
+  const handRight =
+    Number.isFinite(step.handRight) && step.handRight > 0
+      ? step.handRight
+      : Math.max(1, stalksBefore - handLeft - 1) || fallbackRight;
+
+  return {
+    ...step,
+    handLeft,
+    handRight,
+    remainder,
+    stalksAfter,
+  };
+}
+
 function buildStepVisual(step: RitualStep) {
-  const totalCount = lineBeforeCount(step);
-  const leftCount = step.handLeft;
-  const rightCount = step.handRight + 1;
-  const seed = step.lineIndex * 100 + step.changeIndex * 7;
+  const normalizedStep = normalizeStepForPlayback(step);
+  const totalCount = lineBeforeCount(normalizedStep);
+  const leftCount = normalizedStep.handLeft;
+  const rightCount = normalizedStep.handRight;
+  const seed = normalizedStep.lineIndex * 100 + normalizedStep.changeIndex * 7;
   const tokens = buildScatterTokens(totalCount, seed);
-  const leftRemainder = normalizeRemainder(step.handLeft);
-  const rightRemainder = normalizeRemainder(step.handRight);
+  const leftRemainder = normalizeRemainder(normalizedStep.handLeft);
+  const rightRemainder = normalizeRemainder(normalizedStep.handRight);
   const nextCount = totalCount - (1 + leftRemainder + rightRemainder);
 
   return {
+    step: normalizedStep,
     seed,
     totalCount,
     leftCount,
@@ -131,11 +159,13 @@ function buildStepVisual(step: RitualStep) {
 }
 
 function currentStatus(step: RitualStep, phase: "scatter" | "gather") {
+  const normalizedStep = normalizeStepForPlayback(step);
+
   if (phase === "scatter") {
-    return `系统正在随机分成左右两堆，准备完成第${step.lineIndex}爻第${step.changeIndex}变。`;
+    return `系统正在随机分成左右两堆，准备完成第${normalizedStep.lineIndex}爻第${normalizedStep.changeIndex}变。`;
   }
 
-  return `左手 ${step.handLeft}，右手 ${step.handRight}，挂一后归余，收束为本变后余策 ${step.stalksAfter}。`;
+  return `左手 ${normalizedStep.handLeft}，右手 ${normalizedStep.handRight}，挂一后归余，收束为本变后余策 ${normalizedStep.stalksAfter}。`;
 }
 
 function StageSummary({
@@ -482,7 +512,7 @@ export function DivinationExperience() {
   const [question, setQuestion] = useState("");
   const [error, setError] = useState("");
   const [ritualReading, setRitualReading] = useState<DivinationResponse | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -493,8 +523,9 @@ export function DivinationExperience() {
     }
 
     setError("");
+    setIsSubmitting(true);
 
-    startTransition(async () => {
+    try {
       const response = await fetch("/api/divination", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -510,16 +541,25 @@ export function DivinationExperience() {
 
       if (!response.ok || !("id" in data)) {
         setError(data.error ?? "起卦暂时失败，请稍后再试。");
+        setIsSubmitting(false);
         return;
       }
 
       if (mode === "ritual") {
+        void fetch(`/api/divination/interpret/${data.id}`, {
+          method: "POST",
+          cache: "no-store",
+        }).catch(() => null);
         setRitualReading(data);
+        setIsSubmitting(false);
         return;
       }
 
       router.push(`/jieguo/${data.id}`);
-    });
+    } catch {
+      setError("起卦暂时失败，请稍后再试。");
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -586,10 +626,10 @@ export function DivinationExperience() {
             </p>
             <button
               type="submit"
-              disabled={isPending}
+              disabled={isSubmitting}
               className="h-12 rounded-full bg-[var(--ink-deep)] px-6 text-sm font-medium text-white transition hover:bg-[var(--ink-strong)] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {isPending ? "起卦中..." : "开始起卦"}
+              {isSubmitting ? "解读生成中..." : "开始起卦"}
             </button>
           </div>
         </form>
