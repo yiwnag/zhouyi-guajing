@@ -31,9 +31,10 @@ export function ProfessionalBoardStageSummary({
           第{lineIndex}爻 · 第{changeIndex}变
         </h2>
         <p className="text-base leading-8 text-[rgba(255,241,222,0.88)]">
-          当前手中余策 {currentCount}。{mode === "manual"
+          当前手中余策 {currentCount}。
+          {mode === "manual"
             ? "请在桌面上手绘一条分界线，把棋子分成左右两堆。"
-            : "摄像头模式会识别你的手指位置，你可以直接把棋子拨到左右两边。"}
+            : "摄像头模式会把中间区域变成相机画面，你可以直接用手指在视频上划出分界线。"}
         </p>
       </div>
 

@@ -9,7 +9,6 @@ import { ProfessionalBoardStageSummary } from "@/components/professional-board-s
 import {
   BOARD_HEIGHT,
   BOARD_WIDTH,
-  CAMERA_PUSH_RADIUS,
   CHANGES_PER_LINE,
   HAND_LANDMARKER_MODEL,
   HAND_LANDMARKER_WASM,
@@ -20,7 +19,6 @@ import {
   buildSmoothPath,
   clamp,
   getLineXAtY,
-  groupToPiles,
   shouldAppendPoint,
   type BoardMode,
   type HandCursor,
@@ -30,8 +28,17 @@ import {
 } from "@/lib/professional-board";
 
 type ProfessionalResponse = {
-  id: string;
+  id?: string;
   error?: string;
+};
+
+type PreviewState = {
+  leftCount: number;
+  rightCount: number;
+  leftRemainder: number;
+  rightRemainder: number;
+  removed: number;
+  nextCount: number;
 };
 
 function toBoardPoint(
@@ -44,6 +51,38 @@ function toBoardPoint(
   };
 }
 
+function remainderOf(value: number) {
+  return value % 4 === 0 ? 4 : value % 4;
+}
+
+function buildPreview(tokens: Token[], strokePoints: Point[], currentCount: number) {
+  if (strokePoints.length < 2) return null;
+
+  let leftCount = 0;
+
+  for (const token of tokens) {
+    if (token.x <= getLineXAtY(strokePoints, token.y)) {
+      leftCount += 1;
+    }
+  }
+
+  leftCount = clamp(leftCount, 1, currentCount - 1);
+  const rightCount = currentCount - leftCount;
+  const leftRemainder = remainderOf(leftCount);
+  const rightRemainder = remainderOf(rightCount - 1);
+  const removed = 1 + leftRemainder + rightRemainder;
+  const nextCount = currentCount - removed;
+
+  return {
+    leftCount,
+    rightCount,
+    leftRemainder,
+    rightRemainder,
+    removed,
+    nextCount,
+  } satisfies PreviewState;
+}
+
 export function ProfessionalBoard() {
   const router = useRouter();
   const [boardMode, setBoardMode] = useState<BoardMode>("manual");
@@ -53,9 +92,6 @@ export function ProfessionalBoard() {
   const [changeIndex, setChangeIndex] = useState(1);
   const [currentCount, setCurrentCount] = useState(49);
   const [scatterTokens, setScatterTokens] = useState<Token[]>(() =>
-    buildScatterTokens(49, 1),
-  );
-  const [cameraTokens, setCameraTokens] = useState<Token[]>(() =>
     buildScatterTokens(49, 1),
   );
   const [manualLines, setManualLines] = useState<number[][]>(
@@ -71,7 +107,7 @@ export function ProfessionalBoard() {
   const [strokePoints, setStrokePoints] = useState<Point[]>([]);
   const [isDrawing, setIsDrawing] = useState(false);
   const [cameraStatus, setCameraStatus] = useState(
-    "切换到摄像头模式后，会请求相机权限并开始识别你的手指位置。",
+    "切换到摄像头模式后，页面会请求相机权限，并在画面里识别你的手指轨迹。",
   );
   const [cameraPermission, setCameraPermission] = useState<
     "idle" | "granted" | "denied" | "unsupported" | "missing"
@@ -85,52 +121,16 @@ export function ProfessionalBoard() {
   const rafRef = useRef<number | null>(null);
   const lastVideoTimeRef = useRef(-1);
   const fingerRef = useRef<Point | null>(null);
-  const cameraTokensRef = useRef<Token[]>(cameraTokens);
 
-  useEffect(() => {
-    cameraTokensRef.current = cameraTokens;
-  }, [cameraTokens]);
-
-  const manualPreview = useMemo(() => {
-    if (strokePoints.length < 2) return null;
-
-    let leftCount = 0;
-
-    for (const token of scatterTokens) {
-      if (token.x <= getLineXAtY(strokePoints, token.y)) {
-        leftCount += 1;
-      }
-    }
-
-    leftCount = clamp(leftCount, 1, currentCount - 1);
-    const rightCount = currentCount - leftCount;
-    const leftRemainder = leftCount % 4 === 0 ? 4 : leftCount % 4;
-    const rightRemainder = (rightCount - 1) % 4 === 0 ? 4 : (rightCount - 1) % 4;
-    const removed = 1 + leftRemainder + rightRemainder;
-    const nextCount = currentCount - removed;
-
-    return {
-      leftCount,
-      rightCount,
-      leftRemainder,
-      rightRemainder,
-      removed,
-      nextCount,
-    };
-  }, [currentCount, scatterTokens, strokePoints]);
-
-  const cameraPreview = useMemo(() => {
-    if (cameraTokens.length < 2) return null;
-    return groupToPiles(cameraTokens);
-  }, [cameraTokens]);
-
-  const activePreview = boardMode === "camera" ? cameraPreview : manualPreview;
+  const activePreview = useMemo(
+    () => buildPreview(scatterTokens, strokePoints, currentCount),
+    [currentCount, scatterTokens, strokePoints],
+  );
 
   const displayTokens = useMemo(() => {
     const previewLeftCount = activePreview?.leftCount ?? Math.floor(currentCount / 2);
-    const source = boardMode === "camera" ? cameraTokens : scatterTokens;
 
-    return source.map((token, index) => {
+    return scatterTokens.map((token, index) => {
       if (stage === "split") {
         return token;
       }
@@ -145,7 +145,7 @@ export function ProfessionalBoard() {
         y: pilePosition.y,
       };
     });
-  }, [activePreview?.leftCount, boardMode, cameraTokens, currentCount, scatterTokens, stage]);
+  }, [activePreview?.leftCount, currentCount, scatterTokens, stage]);
 
   const linePath = buildSmoothPath(strokePoints);
 
@@ -157,8 +157,6 @@ export function ProfessionalBoard() {
     setLineIndex(nextLine);
     setChangeIndex(nextChange);
     setScatterTokens(freshTokens);
-    setCameraTokens(freshTokens);
-    cameraTokensRef.current = freshTokens;
     setStrokePoints([]);
     setHandCursor(null);
     fingerRef.current = null;
@@ -166,21 +164,15 @@ export function ProfessionalBoard() {
   }
 
   function resetAll() {
-    const freshTokens = buildScatterTokens(49, 1);
-
     setManualLines(Array.from({ length: TOTAL_LINES }, () => []));
     setLineValues(Array.from({ length: TOTAL_LINES }, () => null));
     setCurrentCount(49);
     setLineIndex(1);
     setChangeIndex(1);
-    setScatterTokens(freshTokens);
-    setCameraTokens(freshTokens);
-    cameraTokensRef.current = freshTokens;
+    setScatterTokens(buildScatterTokens(49, 1));
     setStrokePoints([]);
     setStage("intro");
-    setStatusText(
-      "先写下你这次真正想问的问题，再选择手绘分界或摄像头模式开始分策。",
-    );
+    setStatusText("先写下你这次真正想问的问题，再选择手绘分界或摄像头模式开始分策。");
     setError("");
     setHandCursor(null);
     fingerRef.current = null;
@@ -197,13 +189,15 @@ export function ProfessionalBoard() {
     setStatusText(
       mode === "manual"
         ? "请在桌面上画出一条分界线，把散落的棋子自然分到左右两边。"
-        : "请允许摄像头权限，再用手指把棋子拨到左右两边。",
+        : "请允许摄像头权限，再用手指在相机画面上划出一条分界线，系统会按这条线把棋子分成左右两边。",
     );
     resetStage(49, 1, 1);
   }
 
   function clearStroke() {
     setStrokePoints([]);
+    setHandCursor(null);
+    fingerRef.current = null;
   }
 
   function confirmSplit() {
@@ -212,7 +206,7 @@ export function ProfessionalBoard() {
     if (!activePreview) {
       setError(
         boardMode === "camera"
-          ? "先用手指把棋子拨开，再确认这一变。"
+          ? "先用手指在画面中划出一条分界线，再确认这一变。"
           : "先画出分界线，再确认这一变。",
       );
       return;
@@ -221,11 +215,7 @@ export function ProfessionalBoard() {
     const { leftCount, rightCount, removed, nextCount } = activePreview;
 
     if (![24, 28, 32, 36, 40, 44].includes(nextCount)) {
-      setError(
-        boardMode === "camera"
-          ? "当前分堆还没有形成有效余策，请继续拨动棋子。"
-          : "这次分策还没有形成有效余策，请重画一条更清晰的分界线。",
-      );
+      setError("当前这次分策还没有形成有效余策，请重新划出更清晰的分界。");
       return;
     }
 
@@ -237,7 +227,7 @@ export function ProfessionalBoard() {
 
     setStage("reveal");
     setStatusText(
-      `左堆 ${leftCount}，右堆 ${rightCount}。挂一后取余，共去策 ${removed}，本变后余策 ${nextCount}。`,
+      `左堆 ${leftCount}，右堆 ${rightCount}。挂一后共去策 ${removed}，本变后余策 ${nextCount}。`,
     );
   }
 
@@ -251,7 +241,7 @@ export function ProfessionalBoard() {
 
     if (changeIndex < CHANGES_PER_LINE) {
       resetStage(nextCount, lineIndex, changeIndex + 1);
-      setStatusText(`进入第${lineIndex}爻第${changeIndex + 1}变。`);
+      setStatusText(`进入第 ${lineIndex} 爻第 ${changeIndex + 1} 变。`);
       return;
     }
 
@@ -266,7 +256,7 @@ export function ProfessionalBoard() {
       current.map((value, index) => (index === lineIndex - 1 ? finalValue : value)),
     );
     setStage("line-complete");
-    setStatusText(`第${lineIndex}爻已成。可以继续进入下一爻。`);
+    setStatusText(`第 ${lineIndex} 爻已成。可以继续进入下一爻。`);
   }
 
   function moveToNextLine() {
@@ -277,7 +267,7 @@ export function ProfessionalBoard() {
     }
 
     resetStage(49, lineIndex + 1, 1);
-    setStatusText(`进入第${lineIndex + 1}爻第 1 变。`);
+    setStatusText(`进入第 ${lineIndex + 1} 爻第 1 变。`);
   }
 
   async function submitReading() {
@@ -384,7 +374,7 @@ export function ProfessionalBoard() {
         await video.play();
 
         setCameraPermission("granted");
-        setCameraStatus("摄像头已连接。把食指伸进画面，直接推动棋子分到左右两边。");
+        setCameraStatus("摄像头已连接。请把食指伸进画面，用手指在画面中划出一条分界线。");
 
         const tick = () => {
           if (cancelled || !videoRef.current || !handLandmarkerRef.current) {
@@ -419,27 +409,11 @@ export function ProfessionalBoard() {
                 setHandCursor({ ...fingerPoint, visible: true });
 
                 if (Math.abs(delta.x) > 0.8 || Math.abs(delta.y) > 0.8) {
-                  const updated = cameraTokensRef.current.map((token) => {
-                    const distance = Math.hypot(token.x - fingerPoint.x, token.y - fingerPoint.y);
-
-                    if (distance > CAMERA_PUSH_RADIUS) {
-                      return token;
-                    }
-
-                    const push = 1 - distance / CAMERA_PUSH_RADIUS;
-                    const horizontalIntent = fingerPoint.x < BOARD_WIDTH / 2 ? -1 : 1;
-                    const offsetX = delta.x * 14 + horizontalIntent * (8 + push * 22);
-                    const offsetY = delta.y * 10;
-
-                    return {
-                      ...token,
-                      x: clamp(token.x + offsetX, 24, BOARD_WIDTH - TOKEN_SIZE - 24),
-                      y: clamp(token.y + offsetY, 72, BOARD_HEIGHT - TOKEN_SIZE - 120),
-                    };
-                  });
-
-                  cameraTokensRef.current = updated;
-                  setCameraTokens(updated);
+                  setStrokePoints((current) =>
+                    shouldAppendPoint(current, fingerPoint)
+                      ? [...current, fingerPoint]
+                      : current,
+                  );
                 }
               } else {
                 fingerRef.current = null;
@@ -480,7 +454,7 @@ export function ProfessionalBoard() {
       }
     }
 
-    startCameraMode();
+    void startCameraMode();
 
     return () => {
       cancelled = true;
@@ -516,7 +490,7 @@ export function ProfessionalBoard() {
           自己分策，让六爻在手里一步步成形。
         </h1>
         <p className="max-w-4xl text-base leading-8 text-[var(--ink-strong)]">
-          你可以继续用手绘分界来完成分策，也可以切换到摄像头模式，让浏览器直接识别你的手指，把棋子拨到左右两边。
+          你可以继续用手绘分界来完成分策，也可以切换到摄像头模式，让画面中间直接显示相机实时画面，再用手指在视频上划出分界线。
         </p>
       </section>
 
@@ -565,15 +539,13 @@ export function ProfessionalBoard() {
                   >
                     确认这一变
                   </button>
-                  {boardMode === "manual" ? (
-                    <button
-                      type="button"
-                      onClick={clearStroke}
-                      className="inline-flex h-12 items-center justify-center rounded-full border border-[rgba(255,235,205,0.16)] px-5 text-[15px] text-[rgba(255,241,222,0.9)] transition hover:bg-white/8"
-                    >
-                      重画分界
-                    </button>
-                  ) : null}
+                  <button
+                    type="button"
+                    onClick={clearStroke}
+                    className="inline-flex h-12 items-center justify-center rounded-full border border-[rgba(255,235,205,0.16)] px-5 text-[15px] text-[rgba(255,241,222,0.9)] transition hover:bg-white/8"
+                  >
+                    {boardMode === "manual" ? "重画分界" : "清空手势线"}
+                  </button>
                   <button
                     type="button"
                     onClick={() =>
@@ -604,7 +576,7 @@ export function ProfessionalBoard() {
                   onClick={moveToNextLine}
                   className="inline-flex h-12 items-center justify-center rounded-full bg-[var(--accent)] px-6 text-[15px] font-semibold text-[var(--ink-deep)] transition hover:brightness-105"
                 >
-                  {lineIndex === TOTAL_LINES ? "六爻已成" : `进入第${lineIndex + 1}爻`}
+                  {lineIndex === TOTAL_LINES ? "六爻已成" : `进入第 ${lineIndex + 1} 爻`}
                 </button>
               ) : null}
 
@@ -635,20 +607,22 @@ export function ProfessionalBoard() {
 
           <div className="relative min-h-[72vh] overflow-hidden rounded-[1.9rem] border border-[rgba(255,235,205,0.1)] bg-[radial-gradient(circle_at_top,rgba(220,184,132,0.18),transparent_32%),radial-gradient(circle_at_bottom,rgba(84,59,41,0.28),transparent_46%),linear-gradient(180deg,#473528,#2a1d15)] shadow-[inset_0_1px_0_rgba(255,241,222,0.06),inset_0_-40px_80px_rgba(0,0,0,0.16)]">
             {boardMode === "camera" ? (
-              <div className="absolute inset-0 overflow-hidden">
+              <div className="absolute inset-[28px] overflow-hidden rounded-[1.6rem] border border-[rgba(255,235,205,0.14)] bg-black/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
                 <video
                   ref={videoRef}
                   muted
                   playsInline
-                  className="absolute inset-0 h-full w-full object-cover opacity-30 [transform:scaleX(-1)]"
+                  className="absolute inset-0 h-full w-full object-cover opacity-[0.82] [transform:scaleX(-1)]"
                 />
-                <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(20,14,10,0.18),rgba(20,14,10,0.38))]" />
+                <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(20,14,10,0.12),rgba(20,14,10,0.26))]" />
               </div>
             ) : null}
 
             <div className="pointer-events-none absolute inset-0 opacity-30 [background-image:linear-gradient(to_right,rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.03)_1px,transparent_1px)] [background-size:24px_24px]" />
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(255,246,232,0.08),transparent_22%),radial-gradient(circle_at_80%_90%,rgba(255,210,140,0.06),transparent_26%)]" />
-            <div className="pointer-events-none absolute left-1/2 top-20 bottom-24 w-px bg-[linear-gradient(180deg,transparent,rgba(255,226,181,0.35),transparent)]" />
+            {boardMode === "manual" ? (
+              <div className="pointer-events-none absolute left-1/2 top-20 bottom-24 w-px bg-[linear-gradient(180deg,transparent,rgba(255,226,181,0.35),transparent)]" />
+            ) : null}
 
             <div className="absolute left-8 top-6 rounded-full border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.08)] px-4 py-2 text-[15px] font-medium text-[rgba(255,245,232,0.96)] shadow-[0_10px_30px_rgba(12,8,6,0.16)]">
               左堆 {stage === "intro" ? "待开始" : activePreview?.leftCount ?? "请分堆"}
@@ -657,66 +631,64 @@ export function ProfessionalBoard() {
               右堆 {stage === "intro" ? "待开始" : activePreview?.rightCount ?? "请分堆"}
             </div>
             <div className="absolute left-1/2 top-6 -translate-x-1/2 rounded-full border border-[rgba(247,211,151,0.2)] bg-[rgba(245,210,152,0.12)] px-4 py-2 text-[14px] font-medium text-[rgba(255,244,228,0.94)] shadow-[0_10px_24px_rgba(12,8,6,0.14)]">
-              {boardMode === "manual" ? "手绘分界" : "摄像头实时识别"}
+              {boardMode === "manual" ? "手绘分界" : "摄像头实时画线"}
             </div>
 
-            {boardMode === "manual" ? (
-              <svg
-                viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
-                className={`absolute inset-0 h-full w-full touch-none ${stage === "split" ? "cursor-crosshair" : "pointer-events-none"}`}
-                onPointerDown={(event) => {
-                  if (stage !== "split" || boardMode !== "manual") return;
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  const point = toBoardPoint(event, rect);
-                  setStrokePoints([point]);
-                  setIsDrawing(true);
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                }}
-                onPointerMove={(event) => {
-                  if (stage !== "split" || boardMode !== "manual" || !isDrawing) return;
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  const point = toBoardPoint(event, rect);
-                  setStrokePoints((current) =>
-                    shouldAppendPoint(current, point) ? [...current, point] : current,
-                  );
-                }}
-                onPointerUp={(event) => {
-                  setIsDrawing(false);
-                  if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-                    event.currentTarget.releasePointerCapture(event.pointerId);
-                  }
-                }}
-              >
-                {linePath ? (
-                  <>
-                    <path
-                      d={linePath}
-                      fill="none"
-                      stroke="rgba(255,227,172,0.2)"
-                      strokeWidth="18"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d={linePath}
-                      fill="none"
-                      stroke="rgba(140,95,38,0.8)"
-                      strokeWidth="9"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d={linePath}
-                      fill="none"
-                      stroke="rgba(230,183,104,0.98)"
-                      strokeWidth="4.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </>
-                ) : null}
-              </svg>
-            ) : null}
+            <svg
+              viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
+              className={`absolute inset-0 h-full w-full touch-none ${stage === "split" && boardMode === "manual" ? "cursor-crosshair" : "pointer-events-none"}`}
+              onPointerDown={(event) => {
+                if (stage !== "split" || boardMode !== "manual") return;
+                const rect = event.currentTarget.getBoundingClientRect();
+                const point = toBoardPoint(event, rect);
+                setStrokePoints([point]);
+                setIsDrawing(true);
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }}
+              onPointerMove={(event) => {
+                if (stage !== "split" || boardMode !== "manual" || !isDrawing) return;
+                const rect = event.currentTarget.getBoundingClientRect();
+                const point = toBoardPoint(event, rect);
+                setStrokePoints((current) =>
+                  shouldAppendPoint(current, point) ? [...current, point] : current,
+                );
+              }}
+              onPointerUp={(event) => {
+                setIsDrawing(false);
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                  event.currentTarget.releasePointerCapture(event.pointerId);
+                }
+              }}
+            >
+              {linePath ? (
+                <>
+                  <path
+                    d={linePath}
+                    fill="none"
+                    stroke="rgba(255,227,172,0.24)"
+                    strokeWidth="20"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d={linePath}
+                    fill="none"
+                    stroke="rgba(140,95,38,0.82)"
+                    strokeWidth="10"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d={linePath}
+                    fill="none"
+                    stroke="rgba(230,183,104,1)"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </>
+              ) : null}
+            </svg>
 
             {displayTokens.map((token, index) => {
               const leftCount = activePreview?.leftCount ?? Math.floor(currentCount / 2);
