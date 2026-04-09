@@ -1,26 +1,104 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f7f0e6;
+  --foreground: #221810;
+  --paper: #fbf7f1;
+  --paper-alt: #eadcca;
+  --ink-deep: #221810;
+  --ink-strong: #3a2c23;
+  --ink-soft: #56463a;
+  --ink-faint: #6f5e52;
+  --line: rgba(59, 39, 26, 0.18);
+  --accent: #d0a15d;
+  --accent-2: #5f7f89;
+  --sand: #f4e6d1;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-manrope);
+  --font-serif-display: "Source Han Serif SC", "Noto Serif SC", "Songti SC",
+    "STSong", "Iowan Old Style", "Palatino Linotype", serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC",
+    "Source Han Sans SC", "Microsoft YaHei", var(--font-manrope), sans-serif;
+  font-size: 16.5px;
+  line-height: 1.65;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+input,
+textarea,
+button {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+::selection {
+  background: rgba(214, 176, 122, 0.35);
+}
+
+.font-serif-display {
+  font-family: var(--font-serif-display);
+  letter-spacing: 0.01em;
+}
+
+.hero-orb {
+  animation: drift 12s ease-in-out infinite;
+}
+
+.ink-grid {
+  background-image: linear-gradient(
+      to right,
+      rgba(58, 44, 35, 0.04) 1px,
+      transparent 1px
+    ),
+    linear-gradient(to bottom, rgba(58, 44, 35, 0.04) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.88), transparent);
+}
+
+.fade-rise {
+  animation: fade-rise 0.8s ease both;
+}
+
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -12px, 0) scale(1.03);
+  }
+}
+
+@keyframes fade-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
