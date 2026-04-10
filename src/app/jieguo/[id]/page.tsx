@@ -5,6 +5,7 @@ import { AiReadingPanel } from "@/components/ai-reading-panel";
 import { FollowupChat } from "@/components/followup-chat";
 import { HexagramVisual } from "@/components/hexagram-visual";
 import { LeadForm } from "@/components/lead-form";
+import { RitualReplaySection } from "@/components/ritual-replay-section";
 import { getClassicHexagramText } from "@/lib/classics";
 import { type DivinationReading } from "@/lib/divination";
 import { getReading } from "@/lib/store";
@@ -13,7 +14,7 @@ import { getHexagramMeta } from "@/lib/zhouyi";
 export const dynamic = "force-dynamic";
 
 function normalizeText(value: string) {
-  return value.replace(/\s+/g, "").replace(/[，。；：、“”‘’（）()《》〈〉【】]/g, "");
+  return value.replace(/\s+/g, "").replace(/[，。；：、“”‘’（）《》〈〉【】]/g, "");
 }
 
 function uniqueCopy(items: string[]) {
@@ -37,10 +38,10 @@ function buildStructurePanels(reading: DivinationReading) {
     movingCount === 0
       ? "这一次没有动爻，说明局势短期内更偏向延续与观察。与其急着翻盘，不如先把边界、节奏和判断标准稳住。"
       : movingCount === 1
-        ? `这一次只有第 ${reading.movingLines[0]} 爻发动，变化集中在一个关键点上。重点不在全面推翻原计划，而在抓准那个最影响结果的节点。`
+        ? `这一次只有第 ${reading.movingLines[0]} 爻发动，变化集中在一个关键点。重点不在全面推翻原计划，而在抓准那个最影响结果的节点。`
         : movingCount <= 3
           ? `这一次共有 ${movingCount} 条动爻，说明局面正在调整，但变动还算集中。更适合边推进边校准，而不是一口气把所有筹码都压上。`
-          : `这一次共有 ${movingCount} 条动爻，说明变数较多、节奏不稳。短期内更适合分阶段推进，多留回旋，不宜只押一种走法。`;
+          : `这一次共有 ${movingCount} 条动爻，说明变量较多、节奏不稳。短期内更适合分阶段推进，多留回旋，不宜只押一种走法。`;
 
   const transformationPanel = sameTransformation
     ? "本卦与变卦相同，表示主题并没有发生根本改向。真正需要调整的，往往不是外部条件，而是你看这件事的角度、节奏和处理方式。"
@@ -108,16 +109,6 @@ export default async function ReadingPage({
   const readyInterpretation =
     reading.aiStatus === "ready" ? reading.aiInterpretation ?? null : null;
 
-  const groupedSteps = reading.ritualSteps.reduce(
-    (accumulator, step) => {
-      const current = accumulator.get(step.lineIndex) ?? [];
-      current.push(step);
-      accumulator.set(step.lineIndex, current);
-      return accumulator;
-    },
-    new Map<number, typeof reading.ritualSteps>(),
-  );
-
   const structurePanels = buildStructurePanels(reading);
   const evidencePanels = buildEvidencePanels(reading);
   const lineFocusCards =
@@ -129,6 +120,7 @@ export default async function ReadingPage({
           )
         : uniqueCopy(readyInterpretation.lineAnalysis).slice(0, 1)
       : [];
+
   const lineFocusEvidence = lineFocusCards.map((item, index) => {
     const explicitLineNumber = extractFocusLineNumber(item);
     const fallbackLineNumber =
@@ -143,10 +135,7 @@ export default async function ReadingPage({
       item,
       lineNumber,
       original,
-      label:
-        lineNumber != null
-          ? `对应第${lineNumber}爻`
-          : "对应整体爻势",
+      label: lineNumber != null ? `对应第 ${lineNumber} 爻` : "对应整体爻势",
     };
   });
 
@@ -212,7 +201,8 @@ export default async function ReadingPage({
               本卦、变卦与动爻原文
             </h2>
             <p className="text-sm leading-7 text-[var(--ink-strong)]">
-              这里展示项目内置的固定《周易》卦辞与爻辞原文。AI 负责结合你的提问来解释，原文本身不再由模型临时生成。
+              这里展示项目内置的固定《周易》卦辞与爻辞原文。AI 负责结合你的提问来解释，
+              原文本身不再由模型临时生成。
             </p>
           </div>
 
@@ -272,7 +262,8 @@ export default async function ReadingPage({
               </div>
             ) : (
               <div className="rounded-[1.4rem] border border-[var(--line)] bg-white p-4 text-sm leading-7 text-[var(--ink-strong)]">
-                这一次没有动爻，因此不单列爻辞。你可以重点看本卦、变卦的卦辞，以及上方主解读和下方结构解读。
+                这一卦没有动爻，因此不单列爻辞。你可以重点看本卦、变卦的卦辞，
+                以及上方 AI 主解读和下方结构解读。
               </div>
             )}
           </div>
@@ -358,7 +349,7 @@ export default async function ReadingPage({
                       {focus.label}
                     </p>
                     {focus.original ? (
-                      <p className="text-xs text-[var(--ink-faint)]">参考原文已关联</p>
+                      <p className="text-xs text-[var(--ink-faint)]">已关联对应原文</p>
                     ) : null}
                   </div>
                   <p>{focus.item}</p>
@@ -380,49 +371,7 @@ export default async function ReadingPage({
         <FollowupChat followupContextId={reading.id} />
       </section>
 
-      {reading.mode === "ritual" ? (
-        <section className="grid gap-5 rounded-[2rem] border border-[var(--line)] bg-[var(--paper-alt)] p-6">
-          <div className="grid gap-2">
-            <p className="text-xs uppercase tracking-[0.28em] text-[var(--ink-faint)]">
-              Ritual Replay
-            </p>
-            <h2 className="font-serif-display text-3xl text-[var(--ink-deep)]">
-              这一卦是怎样一步步成形的
-            </h2>
-            <p className="max-w-3xl text-sm leading-7 text-[var(--ink-strong)]">
-              完整模拟模式会把每一爻的三变保留下来，帮助你理解：结果不是一瞬间冒出来的，而是经过逐步收束才成形。
-            </p>
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            {Array.from(groupedSteps.entries()).map(([lineIndex, steps]) => (
-              <article
-                key={lineIndex}
-                className="grid gap-3 rounded-[1.6rem] border border-[var(--line)] bg-white p-5"
-              >
-                <h3 className="font-serif-display text-2xl text-[var(--ink-deep)]">
-                  第{lineIndex}爻
-                </h3>
-                <div className="grid gap-3">
-                  {steps.map((step) => (
-                    <div
-                      key={`${step.lineIndex}-${step.changeIndex}`}
-                      className="rounded-[1.2rem] bg-[var(--paper)] p-4 text-sm leading-7 text-[var(--ink-strong)]"
-                    >
-                      <p>第{step.changeIndex}变</p>
-                      <p>
-                        左手 {step.handLeft}，右手 {step.handRight}，挂一后取余
-                        {step.remainder}，本变后余策 {step.stalksAfter}。
-                      </p>
-                      <p>{step.note}</p>
-                    </div>
-                  ))}
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      ) : null}
+      {reading.mode === "ritual" ? <RitualReplaySection reading={reading} /> : null}
 
       <section className="grid gap-8 rounded-[2.2rem] bg-[linear-gradient(180deg,#31241b,#231912)] px-6 py-8 text-white md:grid-cols-[0.9fr_1.1fr] md:px-8">
         <div className="grid gap-4">

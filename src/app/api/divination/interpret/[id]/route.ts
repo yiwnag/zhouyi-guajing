@@ -65,8 +65,7 @@ export async function POST(
       ai_interpretation: updated?.aiInterpretation ?? aiInterpretation,
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "AI 解卦生成失败。";
+    const message = error instanceof Error ? error.message : "AI 解卦生成失败。";
 
     console.error("[divination/interpret] MiniMax generation failed", {
       id,

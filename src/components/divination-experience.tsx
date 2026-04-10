@@ -22,6 +22,7 @@ type DivinationResponse = {
 };
 
 const BOARD_WIDTH = 1080;
+const BOARD_HEIGHT = 620;
 const TOKEN_SIZE = 28;
 const TOKEN_SCATTER_GAP = 38;
 
@@ -108,12 +109,16 @@ function lineBeforeCount(step: RitualStep) {
   return step.handLeft + step.handRight + 1;
 }
 
+function toPercent(value: number, total: number) {
+  return `${(value / total) * 100}%`;
+}
+
 function normalizeStepForPlayback(step: RitualStep) {
   const remainder =
     Number.isFinite(step.remainder) && step.remainder > 0 ? step.remainder : 4;
   const stalksAfter =
     Number.isFinite(step.stalksAfter) && step.stalksAfter > 0 ? step.stalksAfter : 40;
-  const totalRemoved = step.changeIndex === 1 ? remainder + 1 : remainder;
+  const totalRemoved = remainder + 1;
   const stalksBefore = stalksAfter + totalRemoved;
   const fallbackLeft = Math.max(6, Math.floor((stalksBefore - 1) * 0.54));
   const fallbackRight = Math.max(1, stalksBefore - fallbackLeft - 1);
@@ -282,25 +287,25 @@ function AutoStepBoard({
 
   return (
     <>
-      <div className="grid gap-4 rounded-[1.8rem] border border-[rgba(255,235,205,0.1)] bg-[rgba(255,255,255,0.04)] p-5">
+      <div className="grid gap-4 rounded-[1.8rem] border border-[rgba(255,235,205,0.1)] bg-[rgba(255,255,255,0.04)] p-4 md:p-5">
         <div className="grid gap-2 md:flex md:items-end md:justify-between">
           <div className="grid gap-2">
             <p className="text-xs uppercase tracking-[0.3em] text-[var(--sand)]">
               Ritual Playback
             </p>
-            <h2 className="font-serif-display text-4xl leading-tight md:text-5xl">
+            <h2 className="font-serif-display text-3xl leading-tight md:text-5xl">
               完整模拟正在自动演示每一变
             </h2>
-            <p className="max-w-3xl text-base leading-8 text-[rgba(255,244,232,0.84)]">
+            <p className="max-w-3xl text-sm leading-7 text-[rgba(255,244,232,0.84)] md:text-base md:leading-8">
               这次问题是“{reading.question}”。完整模拟不再画线，而是每一变自动随机分成左右两堆，再完成挂一、取余与收束。
             </p>
           </div>
-          <div className="rounded-full border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.06)] px-4 py-2 text-[15px] text-[rgba(255,245,232,0.92)]">
+          <div className="w-fit rounded-full border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.06)] px-4 py-2 text-[13px] text-[rgba(255,245,232,0.92)] md:text-[15px]">
             第{currentStep.lineIndex}爻 · 第{currentStep.changeIndex}变
           </div>
         </div>
         <div className="grid gap-2">
-          <div className="flex items-center justify-between text-sm text-[rgba(255,241,222,0.78)]">
+          <div className="flex items-center justify-between text-xs text-[rgba(255,241,222,0.78)] md:text-sm">
             <span>
               当前进度 {Math.min(stepIndex + 1, stepsLength)}/{stepsLength}
             </span>
@@ -316,108 +321,110 @@ function AutoStepBoard({
       </div>
 
       <div className="grid min-h-0 gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(320px,0.35fr)]">
-        <section className="grid min-h-0 gap-5 rounded-[2.2rem] bg-[linear-gradient(180deg,#2c2018,#1b130e)] p-5 text-white shadow-[0_34px_120px_rgba(29,20,15,0.24)] md:p-6">
-          <div className="relative min-h-[72vh] overflow-hidden rounded-[1.9rem] border border-[rgba(255,235,205,0.1)] bg-[radial-gradient(circle_at_top,rgba(220,184,132,0.18),transparent_32%),radial-gradient(circle_at_bottom,rgba(84,59,41,0.28),transparent_46%),linear-gradient(180deg,#473528,#2a1d15)] shadow-[inset_0_1px_0_rgba(255,241,222,0.06),inset_0_-40px_80px_rgba(0,0,0,0.16)]">
-            <div className="pointer-events-none absolute inset-0 opacity-30 [background-image:linear-gradient(to_right,rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.03)_1px,transparent_1px)] [background-size:24px_24px]" />
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(255,246,232,0.08),transparent_22%),radial-gradient(circle_at_80%_90%,rgba(255,210,140,0.06),transparent_26%)]" />
+        <section className="grid min-h-0 gap-4 rounded-[2.2rem] bg-[linear-gradient(180deg,#2c2018,#1b130e)] p-4 text-white shadow-[0_34px_120px_rgba(29,20,15,0.24)] md:gap-5 md:p-6">
+          <div className="relative overflow-hidden rounded-[1.9rem] border border-[rgba(255,235,205,0.1)] bg-[radial-gradient(circle_at_top,rgba(220,184,132,0.18),transparent_32%),radial-gradient(circle_at_bottom,rgba(84,59,41,0.28),transparent_46%),linear-gradient(180deg,#473528,#2a1d15)] shadow-[inset_0_1px_0_rgba(255,241,222,0.06),inset_0_-40px_80px_rgba(0,0,0,0.16)]">
+            <div className="relative aspect-[1080/620] w-full min-h-[260px]">
+              <div className="pointer-events-none absolute inset-0 opacity-30 [background-image:linear-gradient(to_right,rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.03)_1px,transparent_1px)] [background-size:24px_24px]" />
+              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(255,246,232,0.08),transparent_22%),radial-gradient(circle_at_80%_90%,rgba(255,210,140,0.06),transparent_26%)]" />
 
-            <div className="absolute left-8 top-6 rounded-full border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.08)] px-4 py-2 text-[15px] font-medium text-[rgba(255,245,232,0.96)] shadow-[0_10px_30px_rgba(12,8,6,0.16)]">
-              左堆 {stepVisual.leftCount}
+              <div className="absolute left-[4.5%] top-[4%] rounded-full border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.08)] px-3 py-1.5 text-[11px] font-medium text-[rgba(255,245,232,0.96)] shadow-[0_10px_30px_rgba(12,8,6,0.16)] sm:px-4 sm:py-2 sm:text-[15px]">
+                左堆 {stepVisual.leftCount}
+              </div>
+              <div className="absolute right-[4.5%] top-[4%] rounded-full border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.08)] px-3 py-1.5 text-[11px] font-medium text-[rgba(255,245,232,0.96)] shadow-[0_10px_30px_rgba(12,8,6,0.16)] sm:px-4 sm:py-2 sm:text-[15px]">
+                右堆 {stepVisual.rightCount}
+              </div>
+              <div className="absolute left-1/2 top-[4%] -translate-x-1/2 rounded-full border border-[rgba(247,211,151,0.2)] bg-[rgba(245,210,152,0.12)] px-3 py-1.5 text-[10px] font-medium text-[rgba(255,244,228,0.94)] shadow-[0_10px_24px_rgba(12,8,6,0.14)] sm:px-4 sm:py-2 sm:text-[14px]">
+                随机分堆 · 自动取余
+              </div>
+
+              {stepVisual.tokens.map((token, index) => {
+                const isHung = index === stepVisual.leftCount;
+                const isLeft = index < stepVisual.leftCount;
+                const pileIndex = isLeft ? index : index - stepVisual.leftCount - 1;
+                const pilePosition = buildPilePosition(
+                  pileIndex,
+                  isLeft ? "left" : "right",
+                  stepVisual.seed,
+                );
+                const hungPosition = {
+                  left: BOARD_WIDTH / 2 - TOKEN_SIZE / 2,
+                  top: 112,
+                };
+                const target =
+                  phase === "scatter"
+                    ? { left: token.scatterX, top: token.scatterY }
+                    : isHung
+                      ? hungPosition
+                      : pilePosition;
+
+                return (
+                  <div
+                    key={token.id}
+                    className={`absolute rounded-full border transition-[left,top,transform,opacity,background-color,border-color,box-shadow] duration-700 ${
+                      isHung
+                        ? "border-[rgba(248,220,173,0.34)] bg-[radial-gradient(circle_at_32%_28%,rgba(247,218,157,0.98),rgba(209,154,84,0.95)_50%,rgba(108,66,28,0.96)_100%)] shadow-[0_14px_28px_rgba(13,9,6,0.38)]"
+                        : phase === "scatter"
+                          ? "border-[rgba(255,247,233,0.28)] bg-[radial-gradient(circle_at_32%_28%,rgba(255,249,241,0.98),rgba(226,204,173,0.92)_48%,rgba(116,80,44,0.96)_100%)] shadow-[0_12px_24px_rgba(10,7,5,0.34)]"
+                          : isLeft
+                            ? "border-[rgba(255,247,233,0.34)] bg-[radial-gradient(circle_at_32%_28%,rgba(255,250,244,1),rgba(240,223,197,0.96)_52%,rgba(137,100,63,0.96)_100%)] shadow-[0_14px_28px_rgba(13,9,6,0.38)]"
+                            : "border-[rgba(248,220,173,0.34)] bg-[radial-gradient(circle_at_32%_28%,rgba(247,218,157,0.98),rgba(209,154,84,0.95)_50%,rgba(108,66,28,0.96)_100%)] shadow-[0_14px_28px_rgba(13,9,6,0.38)]"
+                    }`}
+                    style={{
+                      width: toPercent(TOKEN_SIZE, BOARD_WIDTH),
+                      height: toPercent(TOKEN_SIZE, BOARD_HEIGHT),
+                      left: toPercent(target.left, BOARD_WIDTH),
+                      top: toPercent(target.top, BOARD_HEIGHT),
+                      transform:
+                        phase === "scatter"
+                          ? `translate(${(index % 5) - 2}px, ${(index % 4) - 1}px) scale(1)`
+                          : "scale(0.98)",
+                      opacity: 1,
+                    }}
+                  >
+                    <span className="absolute left-[20%] top-[18%] h-[24%] w-[24%] rounded-full bg-white/50 blur-[1px]" />
+                    <span className="absolute inset-[12%] rounded-full border border-black/8" />
+                  </div>
+                );
+              })}
             </div>
-            <div className="absolute right-8 top-6 rounded-full border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.08)] px-4 py-2 text-[15px] font-medium text-[rgba(255,245,232,0.96)] shadow-[0_10px_30px_rgba(12,8,6,0.16)]">
-              右堆 {stepVisual.rightCount}
-            </div>
-            <div className="absolute left-1/2 top-6 -translate-x-1/2 rounded-full border border-[rgba(247,211,151,0.2)] bg-[rgba(245,210,152,0.12)] px-4 py-2 text-[14px] font-medium text-[rgba(255,244,228,0.94)] shadow-[0_10px_24px_rgba(12,8,6,0.14)]">
-              随机分堆 · 自动取余
-            </div>
+          </div>
 
-            {stepVisual.tokens.map((token, index) => {
-              const isHung = index === stepVisual.leftCount;
-              const isLeft = index < stepVisual.leftCount;
-              const pileIndex = isLeft ? index : index - stepVisual.leftCount - 1;
-              const pilePosition = buildPilePosition(
-                pileIndex,
-                isLeft ? "left" : "right",
-                stepVisual.seed,
-              );
-              const hungPosition = {
-                left: BOARD_WIDTH / 2 - TOKEN_SIZE / 2,
-                top: 112,
-              };
-              const target =
-                phase === "scatter"
-                  ? { left: token.scatterX, top: token.scatterY }
-                  : isHung
-                    ? hungPosition
-                    : pilePosition;
-
-              return (
-                <div
-                  key={token.id}
-                  className={`absolute rounded-full border transition-[left,top,transform,opacity,background-color,border-color,box-shadow] duration-700 ${
-                    isHung
-                      ? "border-[rgba(248,220,173,0.34)] bg-[radial-gradient(circle_at_32%_28%,rgba(247,218,157,0.98),rgba(209,154,84,0.95)_50%,rgba(108,66,28,0.96)_100%)] shadow-[0_14px_28px_rgba(13,9,6,0.38)]"
-                      : phase === "scatter"
-                        ? "border-[rgba(255,247,233,0.28)] bg-[radial-gradient(circle_at_32%_28%,rgba(255,249,241,0.98),rgba(226,204,173,0.92)_48%,rgba(116,80,44,0.96)_100%)] shadow-[0_12px_24px_rgba(10,7,5,0.34)]"
-                        : isLeft
-                          ? "border-[rgba(255,247,233,0.34)] bg-[radial-gradient(circle_at_32%_28%,rgba(255,250,244,1),rgba(240,223,197,0.96)_52%,rgba(137,100,63,0.96)_100%)] shadow-[0_14px_28px_rgba(13,9,6,0.38)]"
-                          : "border-[rgba(248,220,173,0.34)] bg-[radial-gradient(circle_at_32%_28%,rgba(247,218,157,0.98),rgba(209,154,84,0.95)_50%,rgba(108,66,28,0.96)_100%)] shadow-[0_14px_28px_rgba(13,9,6,0.38)]"
-                  }`}
-                  style={{
-                    width: `${TOKEN_SIZE}px`,
-                    height: `${TOKEN_SIZE}px`,
-                    left: `${target.left}px`,
-                    top: `${target.top}px`,
-                    transform:
-                      phase === "scatter"
-                        ? `translate(${(index % 5) - 2}px, ${(index % 4) - 1}px) scale(1)`
-                        : "scale(0.98)",
-                    opacity: 1,
-                  }}
-                >
-                  <span className="absolute left-[20%] top-[18%] h-[24%] w-[24%] rounded-full bg-white/50 blur-[1px]" />
-                  <span className="absolute inset-[12%] rounded-full border border-black/8" />
-                </div>
-              );
-            })}
-
-            <div className="absolute bottom-6 left-6 right-6 grid gap-4 rounded-[1.5rem] border border-[rgba(255,235,205,0.14)] bg-[rgba(18,12,9,0.5)] p-5 shadow-[0_24px_60px_rgba(10,7,5,0.2)] backdrop-blur-sm">
-              <p className="text-[16px] leading-8 text-[rgba(255,245,232,0.96)]">
-                {status}
-              </p>
-              <div className="grid gap-3 md:grid-cols-4">
-                <div className="rounded-[1.15rem] border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.08)] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-                  <p className="text-[13px] uppercase tracking-[0.14em] text-[rgba(255,236,210,0.68)]">
-                    挂一后左余
-                  </p>
-                  <p className="mt-2 text-3xl font-semibold text-[rgba(255,248,238,0.98)]">
-                    {stepVisual.leftRemainder}
-                  </p>
-                </div>
-                <div className="rounded-[1.15rem] border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.08)] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-                  <p className="text-[13px] uppercase tracking-[0.14em] text-[rgba(255,236,210,0.68)]">
-                    挂一后右余
-                  </p>
-                  <p className="mt-2 text-3xl font-semibold text-[rgba(255,248,238,0.98)]">
-                    {stepVisual.rightRemainder}
-                  </p>
-                </div>
-                <div className="rounded-[1.15rem] border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.08)] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-                  <p className="text-[13px] uppercase tracking-[0.14em] text-[rgba(255,236,210,0.68)]">
-                    本变共去策
-                  </p>
-                  <p className="mt-2 text-3xl font-semibold text-[rgba(255,248,238,0.98)]">
-                    {stepVisual.removed}
-                  </p>
-                </div>
-                <div className="rounded-[1.15rem] border border-[rgba(255,235,205,0.12)] bg-[linear-gradient(180deg,rgba(208,161,93,0.22),rgba(255,255,255,0.08))] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-                  <p className="text-[13px] uppercase tracking-[0.14em] text-[rgba(255,236,210,0.72)]">
-                    本变后余策
-                  </p>
-                  <p className="mt-2 text-3xl font-semibold text-[rgba(255,250,241,1)]">
-                    {stepVisual.nextCount}
-                  </p>
-                </div>
+          <div className="grid gap-3 rounded-[1.5rem] border border-[rgba(255,235,205,0.14)] bg-[rgba(18,12,9,0.5)] p-4 shadow-[0_24px_60px_rgba(10,7,5,0.2)] backdrop-blur-sm md:gap-4 md:p-5">
+            <p className="text-[14px] leading-7 text-[rgba(255,245,232,0.96)] md:text-[16px] md:leading-8">
+              {status}
+            </p>
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <div className="rounded-[1.15rem] border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.08)] px-3 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] md:px-4 md:py-4">
+                <p className="text-[11px] uppercase tracking-[0.12em] text-[rgba(255,236,210,0.68)] md:text-[13px]">
+                  挂一后左余
+                </p>
+                <p className="mt-2 text-2xl font-semibold text-[rgba(255,248,238,0.98)] md:text-3xl">
+                  {stepVisual.leftRemainder}
+                </p>
+              </div>
+              <div className="rounded-[1.15rem] border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.08)] px-3 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] md:px-4 md:py-4">
+                <p className="text-[11px] uppercase tracking-[0.12em] text-[rgba(255,236,210,0.68)] md:text-[13px]">
+                  挂一后右余
+                </p>
+                <p className="mt-2 text-2xl font-semibold text-[rgba(255,248,238,0.98)] md:text-3xl">
+                  {stepVisual.rightRemainder}
+                </p>
+              </div>
+              <div className="rounded-[1.15rem] border border-[rgba(255,235,205,0.12)] bg-[rgba(255,255,255,0.08)] px-3 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] md:px-4 md:py-4">
+                <p className="text-[11px] uppercase tracking-[0.12em] text-[rgba(255,236,210,0.68)] md:text-[13px]">
+                  本变共去策
+                </p>
+                <p className="mt-2 text-2xl font-semibold text-[rgba(255,248,238,0.98)] md:text-3xl">
+                  {stepVisual.removed}
+                </p>
+              </div>
+              <div className="rounded-[1.15rem] border border-[rgba(255,235,205,0.12)] bg-[linear-gradient(180deg,rgba(208,161,93,0.22),rgba(255,255,255,0.08))] px-3 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] md:px-4 md:py-4">
+                <p className="text-[11px] uppercase tracking-[0.12em] text-[rgba(255,236,210,0.72)] md:text-[13px]">
+                  本变后余策
+                </p>
+                <p className="mt-2 text-2xl font-semibold text-[rgba(255,250,241,1)] md:text-3xl">
+                  {stepVisual.nextCount}
+                </p>
               </div>
             </div>
           </div>

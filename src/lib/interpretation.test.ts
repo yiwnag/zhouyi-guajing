@@ -61,4 +61,15 @@ describe("interpretation", () => {
       expect(step.stalksAfter).toBeGreaterThan(0);
     }
   });
+
+  it("derives ritual line values from the actual eighteen ritual steps", () => {
+    const reading = createDivination("这次完整模拟是否真按十八次分策成卦", "ritual");
+
+    for (let lineIndex = 1; lineIndex <= 6; lineIndex += 1) {
+      const lineSteps = reading.ritualSteps.filter((step) => step.lineIndex === lineIndex);
+
+      expect(lineSteps).toHaveLength(3);
+      expect(lineSteps[2]?.stalksAfter).toBe(reading.lineValues[lineIndex - 1] * 4);
+    }
+  });
 });

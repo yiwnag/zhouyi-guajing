@@ -55,30 +55,6 @@ const LINE_CHANGE_NOTES = [
   "第三变收束成形，这一爻的阴阳与动静由此确定。",
 ];
 
-const RITUAL_REMAINDER_SEQUENCES: Record<number, number[][]> = {
-  6: [[8, 8, 8]],
-  7: [
-    [8, 8, 4],
-    [8, 4, 8],
-    [4, 8, 8],
-  ],
-  8: [
-    [8, 4, 4],
-    [4, 8, 4],
-    [4, 4, 8],
-  ],
-  9: [[4, 4, 4]],
-};
-
-const REMAINDER_PARTITIONS: Record<number, Array<[number, number]>> = {
-  4: [
-    [1, 3],
-    [2, 2],
-    [3, 1],
-  ],
-  8: [[4, 4]],
-};
-
 function randomInt(min: number, max: number) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
@@ -96,34 +72,19 @@ function normalizeRemainder(value: number) {
   return value % 4 === 0 ? 4 : value % 4;
 }
 
-function chooseBalancedSplit(stalksBefore: number, remainder: number) {
+function chooseRandomSplit(stalksBefore: number) {
   const totalWithoutHung = stalksBefore - 1;
-  const partitions = REMAINDER_PARTITIONS[remainder] ?? [[2, 2]];
   const minHand = Math.max(6, Math.floor(stalksBefore * 0.24));
-  const maxHand = Math.min(totalWithoutHung - minHand, Math.ceil(stalksBefore * 0.76));
-  const candidates: Array<{ left: number; right: number }> = [];
+  const maxHand = Math.min(
+    totalWithoutHung - minHand,
+    Math.ceil(stalksBefore * 0.76),
+  );
+  const left = randomInt(minHand, maxHand);
 
-  for (const [leftTarget, rightTarget] of partitions) {
-    for (let handLeft = minHand; handLeft <= maxHand; handLeft += 1) {
-      const handRight = totalWithoutHung - handLeft;
-
-      if (handRight < minHand) continue;
-      if (normalizeRemainder(handLeft) !== leftTarget) continue;
-      if (normalizeRemainder(handRight) !== rightTarget) continue;
-
-      candidates.push({ left: handLeft, right: handRight });
-    }
-  }
-
-  if (candidates.length === 0) {
-    const left = Math.max(minHand, Math.floor(totalWithoutHung * 0.5));
-    return {
-      left,
-      right: Math.max(1, totalWithoutHung - left),
-    };
-  }
-
-  return candidates[randomInt(0, candidates.length - 1)];
+  return {
+    left,
+    right: Math.max(1, totalWithoutHung - left),
+  };
 }
 
 function getLineBinary(value: number) {
@@ -204,19 +165,21 @@ function finalizeReading(
   };
 }
 
-function buildRitualSteps(lineIndex: number, finalValue: number): RitualStep[] {
+function buildRandomLine(lineIndex: number) {
   let stalksAfter = 49;
-  const sequences = RITUAL_REMAINDER_SEQUENCES[finalValue] ?? [[4, 4, 4]];
-  const selectedSequence = sequences[randomInt(0, sequences.length - 1)];
+  const steps: RitualStep[] = [];
 
-  return selectedSequence.map((remainder, changeIndex) => {
+  for (let changeIndex = 0; changeIndex < 3; changeIndex += 1) {
     const stalksBefore = stalksAfter;
-    const totalRemoved = changeIndex === 0 ? remainder + 1 : remainder;
-    const split = chooseBalancedSplit(stalksBefore, remainder);
+    const split = chooseRandomSplit(stalksBefore);
+    const leftRemainder = normalizeRemainder(split.left);
+    const rightRemainder = normalizeRemainder(split.right);
+    const remainder = leftRemainder + rightRemainder;
+    const totalRemoved = remainder + 1;
 
     stalksAfter -= totalRemoved;
 
-    return {
+    steps.push({
       lineIndex,
       changeIndex: changeIndex + 1,
       handLeft: split.left,
@@ -224,8 +187,17 @@ function buildRitualSteps(lineIndex: number, finalValue: number): RitualStep[] {
       remainder,
       stalksAfter,
       note: LINE_CHANGE_NOTES[changeIndex],
-    };
-  });
+    });
+  }
+
+  if (![24, 28, 32, 36].includes(stalksAfter)) {
+    throw new Error(`第 ${lineIndex} 爻三变后未能成爻，请重新起卦。`);
+  }
+
+  return {
+    finalValue: stalksAfter / 4,
+    steps,
+  };
 }
 
 function buildManualLine(
@@ -246,8 +218,8 @@ function buildManualLine(
     const handRight = stalksAfter - handLeft - 1;
     const leftRemainder = normalizeRemainder(handLeft);
     const rightRemainder = normalizeRemainder(handRight);
-    const remainder = 1 + leftRemainder + rightRemainder;
-    stalksAfter -= remainder;
+    const remainder = leftRemainder + rightRemainder;
+    stalksAfter -= remainder + 1;
 
     steps.push({
       lineIndex,
@@ -274,13 +246,22 @@ export function createDivination(
   question: string,
   mode: Exclude<DivinationMode, "professional">,
 ): DivinationReading {
-  const lineValues = Array.from({ length: 6 }, chooseLineValue);
-  const ritualSteps =
-    mode === "ritual"
-      ? lineValues.flatMap((value, index) => buildRitualSteps(index + 1, value))
-      : [];
+  if (mode === "ritual") {
+    const lineValues: number[] = [];
+    const ritualSteps: RitualStep[] = [];
 
-  return finalizeReading(question, mode, lineValues, ritualSteps);
+    for (let index = 0; index < 6; index += 1) {
+      const { finalValue, steps } = buildRandomLine(index + 1);
+      lineValues.push(finalValue);
+      ritualSteps.push(...steps);
+    }
+
+    return finalizeReading(question, mode, lineValues, ritualSteps);
+  }
+
+  const lineValues = Array.from({ length: 6 }, chooseLineValue);
+
+  return finalizeReading(question, mode, lineValues, []);
 }
 
 export function createProfessionalDivination(
